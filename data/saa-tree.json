@@ -1,0 +1,812 @@
+{
+  "id": "root",
+  "name": "AWS SAA",
+  "memo": "AWS Certified Solutions Architect - Associate の学習ツリー",
+  "tagLegend": {
+    "security": "🔒 安全な設計",
+    "resilience": "🛡️ 壊れにくい設計",
+    "performance": "⚡ 速い設計",
+    "cost": "💰 安くする設計"
+  },
+  "children": [
+    {
+      "id": "security",
+      "name": "1. セキュリティ・ID",
+      "memo": "誰が何をしてよいか",
+      "children": [
+        {
+          "id": "iam",
+          "name": "IAM（Identity and Access Management）",
+          "memo": "ユーザーと権限の管理",
+          "tags": ["security"],
+          "points": [
+            "基本の部品は「ユーザー」「グループ」「ロール」「ポリシー（権限を書いた文書）」の4つ",
+            "EC2などのAWSサービスに権限を渡すときは、アクセスキーを埋め込まず「IAMロール」を使う",
+            "最小権限の原則：仕事に必要な権限だけを与える",
+            "明示的な拒否（Deny）は、許可（Allow）より常に優先される",
+            "ルートユーザー（最初に作られる最強のアカウント）は普段使わず、MFA（Multi-Factor Authentication：多要素認証）を設定する"
+          ]
+        },
+        {
+          "id": "iam-identity-center",
+          "name": "IAM Identity Center",
+          "memo": "複数アカウントへのまとめてログイン",
+          "tags": ["security"],
+          "points": [
+            "旧称は AWS SSO（Single Sign-On：一度のログインで複数のサービスを使える仕組み）",
+            "Organizations で束ねた複数のAWSアカウントに、1回のログインでアクセスできる",
+            "Microsoft Active Directory など、会社で使っている既存のID管理の仕組みと連携できる"
+          ]
+        },
+        {
+          "id": "organizations",
+          "name": "Organizations / SCP（Service Control Policy）",
+          "memo": "複数アカウントを束ねてルールを決める",
+          "tags": ["security", "cost"],
+          "points": [
+            "複数のアカウントを OU（Organizational Unit：組織単位）というグループにまとめて管理する",
+            "SCP はアカウントで「使える権限の上限」を決めるもの。SCP自体が権限を与えるわけではない",
+            "SCP は管理アカウント（親のアカウント）には効かない",
+            "一括請求（Consolidated Billing）で全アカウントの利用量を合算でき、ボリューム割引やリザーブドインスタンスの共有が受けられる"
+          ]
+        },
+        {
+          "id": "kms",
+          "name": "KMS（Key Management Service）",
+          "memo": "暗号化の鍵を管理",
+          "tags": ["security"],
+          "points": [
+            "S3・EBS・RDS などに保存するデータを暗号化するための鍵を管理する",
+            "AWS管理キー（おまかせ）と、カスタマー管理キー（鍵の利用ルールや自動ローテーションを自分で決める）がある",
+            "鍵がいつ誰に使われたかを CloudTrail で記録できる",
+            "「専用のハードウェアで鍵を自分だけで管理したい」という要件なら CloudHSM（Hardware Security Module）"
+          ]
+        },
+        {
+          "id": "secrets-manager",
+          "name": "Secrets Manager",
+          "memo": "パスワードを安全に保管・自動更新",
+          "tags": ["security"],
+          "points": [
+            "データベースのパスワードやAPIキーを安全に保管し、自動ローテーション（定期的な変更）ができる",
+            "RDS と連携していて、パスワードの変更をDB側にも自動で反映できる",
+            "比較：Systems Manager の Parameter Store は設定値の保管が安く（標準は無料）できるが、自動ローテーション機能はない"
+          ]
+        },
+        {
+          "id": "cognito",
+          "name": "Cognito",
+          "memo": "アプリ利用者のログイン機能",
+          "tags": ["security"],
+          "points": [
+            "ユーザープール：アプリの会員登録・ログイン機能を提供する（ログイン画面の係）",
+            "IDプール：ログインした利用者に一時的なAWSの権限を渡し、S3などへ直接アクセスさせる（通行証を発行する係）",
+            "Google や Facebook などの外部アカウントでのログインにも対応",
+            "社員ではなく「アプリの利用者（一般のお客様）」向けのログインならCognito"
+          ]
+        },
+        {
+          "id": "waf",
+          "name": "WAF（Web Application Firewall）",
+          "memo": "Webへの攻撃を防ぐ",
+          "tags": ["security"],
+          "points": [
+            "SQLインジェクション（データベースを不正に操作する攻撃）や XSS（Cross-Site Scripting）をルールで防ぐ",
+            "CloudFront・ALB（Application Load Balancer）・API Gateway に取り付けて使う",
+            "IPアドレスや国単位でのブロック、短時間の大量アクセスの制限（レートベースルール）ができる",
+            "Webアプリの中身に近い層（レイヤー7）の攻撃を防ぐ"
+          ]
+        },
+        {
+          "id": "shield",
+          "name": "Shield",
+          "memo": "DDoS（Distributed Denial of Service：大量アクセス攻撃）対策",
+          "tags": ["security", "resilience"],
+          "points": [
+            "Shield Standard：全員に無料で自動適用され、一般的なDDoS攻撃を防ぐ",
+            "Shield Advanced：有料。高度な攻撃への対策、専門チーム（SRT：Shield Response Team）の24時間支援、攻撃で増えた料金の補償がある",
+            "CloudFront・Route 53・ELB と組み合わせると効果的"
+          ]
+        },
+        {
+          "id": "guardduty",
+          "name": "GuardDuty",
+          "memo": "怪しい動きを自動で見つける",
+          "tags": ["security"],
+          "points": [
+            "CloudTrail・VPCフローログ・DNSログなどを機械学習で分析し、不正アクセスなどの脅威を見つける",
+            "専用ソフト（エージェント）のインストールは不要。有効にするだけで使える",
+            "見つけた結果を EventBridge に送り、自動で対応させることができる",
+            "似たサービス：Inspector は EC2やコンテナの弱点（脆弱性）を検査、Macie は S3 の中の個人情報を見つける"
+          ]
+        },
+        {
+          "id": "acm",
+          "name": "ACM（AWS Certificate Manager）",
+          "memo": "SSL/TLS証明書の発行・管理",
+          "tags": ["security"],
+          "points": [
+            "HTTPS に必要な公開証明書を無料で発行でき、期限が来ると自動で更新される",
+            "ELB・CloudFront・API Gateway に取り付けて使う",
+            "ACMで発行した公開証明書は、EC2 に直接インストールすることはできない",
+            "CloudFront で使う証明書は、バージニア北部（us-east-1）リージョンで発行する必要がある"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "network",
+      "name": "2. ネットワーク",
+      "memo": "道路と入口",
+      "children": [
+        {
+          "id": "vpc",
+          "name": "VPC（Virtual Private Cloud）",
+          "memo": "自分専用のネットワーク",
+          "tags": ["security"],
+          "points": [
+            "リージョン単位で作り、その中の複数のAZ（Availability Zone：データセンターの集まり）にまたがって使える",
+            "CIDR（Classless Inter-Domain Routing）という書き方でIPアドレスの範囲を決める（例：10.0.0.0/16）",
+            "インターネットとつなぐには、インターネットゲートウェイを取り付ける",
+            "VPC同士は VPCピアリングでつなげる。ただしA−B、B−Cとつないでも A−C は通信できない（推移しない）"
+          ],
+          "children": [
+            {
+              "id": "subnet",
+              "name": "サブネット（パブリック／プライベート）",
+              "memo": "ネットワークの中の区画。外とつながるか・つながらないか",
+              "points": [
+                "サブネットは必ず1つのAZに属する",
+                "パブリックサブネット：経路表（ルートテーブル）にインターネットゲートウェイへの道がある。Webサーバーやロードバランサーを置く",
+                "プライベートサブネット：外から直接入れない。データベースなどを置く",
+                "壊れにくくするため、複数のAZにそれぞれサブネットを作るのが基本"
+              ]
+            },
+            {
+              "id": "security-group",
+              "name": "セキュリティグループ",
+              "memo": "サーバーごとの門番（許可だけ書く）",
+              "points": [
+                "インスタンス（サーバー）単位で設定する",
+                "書けるのは許可のルールだけ。拒否のルールは書けない",
+                "ステートフル：行きの通信を許可すれば、帰りの通信は自動で許可される",
+                "通信元として別のセキュリティグループを指定できる（例：ロードバランサーからの通信だけ許可）"
+              ]
+            },
+            {
+              "id": "nacl",
+              "name": "ネットワークACL（Access Control List）",
+              "memo": "サブネットごとの門番（拒否も書ける）",
+              "points": [
+                "サブネット単位で設定する",
+                "許可と拒否の両方を書ける。番号の小さいルールから順に判定される",
+                "ステートレス：帰りの通信も別にルールで許可する必要がある",
+                "「特定のIPアドレスからの通信を拒否したい」という問題では、ネットワークACLが答えになりやすい"
+              ]
+            },
+            {
+              "id": "nat-gateway",
+              "name": "NAT（Network Address Translation）ゲートウェイ",
+              "memo": "内側から外へだけ出られる出口",
+              "points": [
+                "プライベートサブネットのサーバーが、更新プログラムの取得などでインターネットへ出るために使う",
+                "外から内側への接続は受け付けない",
+                "パブリックサブネットに置く。AZごとに1つずつ置くと、1つのAZが壊れても止まらない",
+                "AWSが管理してくれるので、自分で管理する NATインスタンスより推奨される"
+              ]
+            },
+            {
+              "id": "vpc-endpoint",
+              "name": "VPCエンドポイント",
+              "memo": "インターネットを通らずにAWSサービスへつなぐ",
+              "points": [
+                "ゲートウェイ型：S3 と DynamoDB だけに対応。料金は無料",
+                "インターフェイス型（PrivateLink）：多くのサービスに対応。有料",
+                "「NATゲートウェイの通信料を減らしたい」「通信をインターネットに出したくない」という問題で登場する"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "elb",
+          "name": "ELB（Elastic Load Balancing）",
+          "memo": "アクセスを複数サーバーに振り分ける",
+          "tags": ["resilience", "performance"],
+          "points": [
+            "ALB（Application Load Balancer）：HTTP/HTTPS向け。URLのパスやホスト名で振り分け先を変えられる",
+            "NLB（Network Load Balancer）：TCP/UDP向け。非常に高速で、固定のIPアドレスを持てる",
+            "GWLB（Gateway Load Balancer）：ファイアウォールなどのセキュリティ機器へ通信を振り分ける",
+            "ヘルスチェック（定期的な健康診断）で、故障したサーバーを自動で振り分け先から外す"
+          ]
+        },
+        {
+          "id": "route53",
+          "name": "Route 53",
+          "memo": "DNS（Domain Name System：住所録）",
+          "tags": ["resilience"],
+          "points": [
+            "振り分け方（ルーティングポリシー）：シンプル・加重（割合で分ける）・レイテンシー（一番速い所へ）・フェイルオーバー・位置情報・地理的近接性・複数値回答",
+            "ヘルスチェックと組み合わせて、障害時に予備のシステムへ自動で切り替えられる",
+            "エイリアスレコード：ELBやCloudFrontなどAWSの資源を直接指せる。example.com のようなドメインの頂点にも使える"
+          ]
+        },
+        {
+          "id": "cloudfront",
+          "name": "CloudFront",
+          "memo": "世界中にコピーを置いて速く届ける",
+          "tags": ["performance", "cost"],
+          "points": [
+            "CDN（Content Delivery Network）：世界中のエッジロケーション（配信拠点）にデータのコピーを置いて配信する",
+            "S3の前に置くときは OAC（Origin Access Control）を使い、S3への直接アクセスを禁止する",
+            "WAF や Shield と組み合わせて攻撃を防げる",
+            "署名付きURL・署名付きCookieで、有料会員だけに配信するといった制限ができる"
+          ]
+        },
+        {
+          "id": "global-accelerator",
+          "name": "Global Accelerator",
+          "memo": "AWSの専用道路で通信を速くする",
+          "tags": ["performance"],
+          "points": [
+            "世界中から使える固定のIPアドレスを2つ提供する",
+            "利用者に近い入口からAWSの専用ネットワークに乗るので、速くて安定する",
+            "TCP/UDPの通信向け。リージョン間の切り替えが速い",
+            "比較：CloudFront はコピー（キャッシュ）を置いて速くする。Global Accelerator はコピーを置かず、通り道を速くする"
+          ]
+        },
+        {
+          "id": "transit-gateway",
+          "name": "Transit Gateway",
+          "memo": "多数のVPCをまとめてつなぐ中継地点",
+          "points": [
+            "ハブ＆スポーク型（空港のハブのように、1か所を中心に放射状につなぐ形）で、多数のVPCや社内ネットワークをつなぐ",
+            "VPCピアリングでは網の目のように大量の接続が必要になる問題を解消できる",
+            "中継地点を経由して、つないだもの同士がお互いに通信できる（推移的にルーティングできる）",
+            "別のリージョンや別のアカウントとの接続にも対応"
+          ]
+        },
+        {
+          "id": "site-to-site-vpn",
+          "name": "Site-to-Site VPN（Virtual Private Network）",
+          "memo": "社内とAWSを暗号化してつなぐ",
+          "tags": ["security"],
+          "points": [
+            "インターネット上に IPsec（暗号化通信の仕組み）のトンネルを作って、社内とAWSをつなぐ",
+            "すぐに作れて料金も安い",
+            "AWS側には仮想プライベートゲートウェイ（または Transit Gateway）、社内側にはカスタマーゲートウェイを置く",
+            "Direct Connect が止まったときの予備の回線として使う構成がよく出題される"
+          ]
+        },
+        {
+          "id": "direct-connect",
+          "name": "Direct Connect",
+          "memo": "社内とAWSを専用線でつなぐ",
+          "tags": ["performance"],
+          "points": [
+            "インターネットを通らない専用線。通信速度が安定し、大量のデータ転送では通信料も安くなる",
+            "使えるようになるまで数週間〜数か月かかる（「すぐに必要」という問題ではVPN）",
+            "専用線そのものは暗号化されない。暗号化が必要なら上にVPNを重ねる",
+            "壊れにくくするには、専用線を2本以上にするか、VPNを予備にする"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "compute",
+      "name": "3. コンピューティング",
+      "memo": "計算する係",
+      "children": [
+        {
+          "id": "ec2",
+          "name": "EC2（Elastic Compute Cloud）",
+          "memo": "仮想サーバー",
+          "points": [
+            "AMI（Amazon Machine Image：サーバーのひな形）から起動する",
+            "ユーザーデータに書いた命令で、起動時に自動でセットアップできる",
+            "インスタンスストア（サーバーに内蔵の記憶領域）は高速だが、停止するとデータが消える",
+            "プレイスメントグループ：クラスター（近くにまとめて低遅延）・スプレッド（離して置いて障害に強く）・パーティション（グループごとに分ける）"
+          ],
+          "children": [
+            {
+              "id": "ec2-instance-types",
+              "name": "インスタンスタイプ",
+              "memo": "サーバーの大きさ・得意分野",
+              "tags": ["performance"],
+              "points": [
+                "汎用（M・T）、コンピューティング最適化（C：計算が得意）、メモリ最適化（R・X：大量のデータをメモリに置く）、ストレージ最適化（I・D）、高速コンピューティング（P・G：GPU搭載）",
+                "Tシリーズはバースト可能：普段は軽い処理で、ときどきだけ高い性能を出す用途向け",
+                "名前の読み方：m5.large なら、ファミリーが m、世代が 5、大きさが large"
+              ]
+            },
+            {
+              "id": "ec2-purchase-options",
+              "name": "購入オプション（オンデマンド／リザーブド／スポット／Savings Plans）",
+              "memo": "使い方に合わせて料金プランを選ぶ",
+              "tags": ["cost"],
+              "points": [
+                "オンデマンド：使った分だけ払う。短期間や、使う量が予測できない処理向け",
+                "リザーブドインスタンス・Savings Plans：1年または3年の約束で大きく割引。ずっと動き続けるサーバー向け",
+                "スポットインスタンス：最大90%割引だが、AWSの都合で途中で止められることがある。止まってもやり直せる処理向け",
+                "Dedicated Hosts：物理サーバーを丸ごと専有する。ソフトウェアのライセンス条件を満たしたいとき向け"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "auto-scaling",
+          "name": "Auto Scaling",
+          "memo": "混雑に合わせてサーバー台数を自動で増減",
+          "tags": ["resilience", "cost"],
+          "points": [
+            "最小・希望・最大の台数を決めておく",
+            "増減のルール：ターゲット追跡（例：CPU使用率50%を保つ）・ステップ・スケジュール（決まった時刻に増やす）・予測",
+            "ELBと組み合わせ、ヘルスチェックで故障したサーバーを自動で入れ替える",
+            "起動テンプレートに「どんなサーバーを起動するか」を書いておく"
+          ]
+        },
+        {
+          "id": "lambda",
+          "name": "Lambda",
+          "memo": "サーバーを用意せずにプログラムを動かす",
+          "tags": ["performance", "cost"],
+          "points": [
+            "S3へのファイルのアップロードやAPIの呼び出しなどをきっかけに、プログラムを実行する",
+            "1回の実行は最大15分まで。それより長い処理には向かない",
+            "実行した時間と回数の分だけ料金がかかる。待っている間は無料",
+            "同時に実行できる数には上限がある"
+          ]
+        },
+        {
+          "id": "ecs",
+          "name": "ECS（Elastic Container Service）",
+          "memo": "コンテナを動かす",
+          "points": [
+            "Docker のコンテナ（アプリと必要な部品をひとまとめにした箱）を動かす、AWS独自の仕組み",
+            "動かす場所：EC2（サーバーを自分で管理）または Fargate（サーバー管理が不要）",
+            "タスク定義にコンテナの設定を書き、タスクロールで権限を与える",
+            "ALBと組み合わせて負荷を分散できる"
+          ]
+        },
+        {
+          "id": "eks",
+          "name": "EKS（Elastic Kubernetes Service）",
+          "memo": "Kubernetesでコンテナを動かす",
+          "points": [
+            "Kubernetes（コンテナ管理の業界標準のソフト）をAWSが管理した形で提供する",
+            "「社内で既にKubernetesを使っている」場合の移行先として出題される",
+            "コンテナを動かす場所として EC2 と Fargate のどちらも選べる"
+          ]
+        },
+        {
+          "id": "fargate",
+          "name": "Fargate",
+          "memo": "コンテナ用のサーバー管理をおまかせ",
+          "points": [
+            "ECS や EKS で使える、サーバーを意識しないコンテナの実行環境",
+            "サーバーのOSの更新や台数の管理が不要",
+            "問題文に「運用の手間を最小限にしたい」とあれば、Fargate が答えになりやすい"
+          ]
+        },
+        {
+          "id": "elastic-beanstalk",
+          "name": "Elastic Beanstalk",
+          "memo": "アプリを置くだけで環境を自動で準備",
+          "points": [
+            "プログラムをアップロードするだけで、EC2・ELB・Auto Scaling などを自動で組み立ててくれる",
+            "Beanstalk自体は無料。作られたEC2などの分だけ料金がかかる",
+            "インフラに詳しくない開発者が、すばやくアプリを公開したいとき向け"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storage",
+      "name": "4. ストレージ",
+      "memo": "保管する係",
+      "children": [
+        {
+          "id": "s3",
+          "name": "S3（Simple Storage Service）",
+          "memo": "なんでも入る大容量の倉庫",
+          "points": [
+            "ファイルを「オブジェクト」として保存する。1つ最大5TB、全体の容量は無制限",
+            "耐久性は 99.999999999%（9が11個。イレブンナインと呼ぶ）",
+            "バケットポリシーでアクセスを制御し、「ブロックパブリックアクセス」で誤った公開を防ぐ",
+            "署名付きURLで期限付きのアクセスを許可できる。静的なWebサイトの公開もできる"
+          ],
+          "children": [
+            {
+              "id": "s3-storage-classes",
+              "name": "ストレージクラス",
+              "memo": "使う頻度で保管料を変える",
+              "tags": ["cost"],
+              "points": [
+                "Standard：よく使うデータ",
+                "Intelligent-Tiering：使う頻度が分からない・変わるデータを、自動で最適な棚へ移す",
+                "Standard-IA（Infrequent Access）：たまにしか使わない。One Zone-IA：1つのAZだけに保存（作り直せるデータ向け）",
+                "Glacier：保管用。Instant Retrieval（すぐ取り出せる）・Flexible Retrieval（数分〜数時間）・Deep Archive（最安、取り出しに12時間程度）"
+              ]
+            },
+            {
+              "id": "s3-lifecycle",
+              "name": "ライフサイクルルール",
+              "memo": "古いデータを自動で安い棚へ移す",
+              "tags": ["cost"],
+              "points": [
+                "例：30日後に Standard-IA へ、90日後に Glacier へ移し、365日後に削除",
+                "古いバージョンのファイルや、途中で止まったアップロードの削除にも使える",
+                "使い方が予測できるならライフサイクルルール、予測できないなら Intelligent-Tiering"
+              ]
+            },
+            {
+              "id": "s3-versioning-replication",
+              "name": "バージョニング・レプリケーション",
+              "memo": "消しても戻せる・別の場所にコピー",
+              "tags": ["resilience"],
+              "points": [
+                "バージョニング：上書きや削除をしても、前の版に戻せる",
+                "MFA Delete：削除するときに多要素認証を必須にする",
+                "CRR（Cross-Region Replication）：別のリージョンへ自動でコピー。SRR（Same-Region Replication）：同じリージョン内でコピー",
+                "レプリケーションを使うにはバージョニングの有効化が必須",
+                "Object Lock：一度書いたら変更・削除できなくする（法令で保存が義務付けられたデータ向け）"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ebs",
+          "name": "EBS（Elastic Block Store）",
+          "memo": "EC2に付ける外付けディスク",
+          "tags": ["performance"],
+          "points": [
+            "1つのAZの中で使う。別のAZのEC2には取り付けられない",
+            "種類：gp3（汎用SSD）、io2（高性能SSD：重要なデータベース向け）、st1・sc1（HDD：大容量で安い）",
+            "スナップショット（写真のような複製）を取れば、別のAZや別のリージョンへコピーできる",
+            "複数のEC2への同時取り付け（マルチアタッチ）は io1・io2 だけが対応"
+          ]
+        },
+        {
+          "id": "efs",
+          "name": "EFS（Elastic File System）",
+          "memo": "複数のサーバーで共有するフォルダ",
+          "tags": ["resilience"],
+          "points": [
+            "NFS（Network File System）という方式で、複数のEC2から同時に使える共有フォルダ",
+            "複数のAZにまたがって使え、容量は自動で増減する",
+            "Linux向け。Windowsのサーバーで共有したいなら FSx for Windows File Server",
+            "あまり使わないファイルを安い保存クラス（IA）へ自動で移して節約できる"
+          ]
+        },
+        {
+          "id": "fsx",
+          "name": "FSx",
+          "memo": "Windows向けなど特殊用途のファイル共有",
+          "points": [
+            "FSx for Windows File Server：Windowsのファイル共有（SMB）や Active Directory と連携できる",
+            "FSx for Lustre：HPC（High Performance Computing：大規模な計算）や機械学習向けの超高速なファイル共有。S3と連携できる",
+            "FSx for NetApp ONTAP・OpenZFS：社内で使っているNAS（Network Attached Storage）からの移行向け"
+          ]
+        },
+        {
+          "id": "storage-gateway",
+          "name": "Storage Gateway",
+          "memo": "社内とS3の橋渡し",
+          "points": [
+            "社内のサーバーから、S3などのAWSの保存場所を手元のディスクのように使える",
+            "種類：ファイルゲートウェイ（NFS/SMB）・ボリュームゲートウェイ（iSCSI）・テープゲートウェイ（バックアップ用テープの代わり）",
+            "社内とクラウドを併用する「ハイブリッドクラウド」の問題で登場する"
+          ]
+        },
+        {
+          "id": "aws-backup",
+          "name": "AWS Backup",
+          "memo": "バックアップをまとめて管理",
+          "tags": ["resilience"],
+          "points": [
+            "EC2・EBS・RDS・DynamoDB・EFS など、多くのサービスのバックアップを1か所で管理できる",
+            "バックアッププランに、取る時間と保存する期間を書いておく",
+            "別のリージョンや別のアカウントへのコピーもできる",
+            "Vault Lock：誰にも削除できないバックアップにできる"
+          ]
+        },
+        {
+          "id": "snow-family",
+          "name": "Snow Family",
+          "memo": "大量データを物理的な箱で運ぶ",
+          "points": [
+            "ネットワークで送ると何週間もかかるような大量のデータを、専用の機器に入れて運送で送る",
+            "代表は Snowball Edge。運ぶだけでなく、現地でデータの処理（エッジコンピューティング）もできる",
+            "判断の目安：回線が細い・データがとても多い → Snow Family。回線で十分送れる → DataSync"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "database",
+      "name": "5. データベース",
+      "memo": "データの整理棚",
+      "children": [
+        {
+          "id": "rds",
+          "name": "RDS（Relational Database Service）",
+          "memo": "表形式のデータベース",
+          "points": [
+            "MySQL・PostgreSQL・MariaDB・Oracle・SQL Server などに対応",
+            "バックアップやソフトの更新をAWSが自動で行う",
+            "自動バックアップを使えば、指定した時刻の状態に戻せる（ポイントインタイムリカバリ）",
+            "暗号化は作るときに有効にする。後から暗号化したい場合は、スナップショットを暗号化してコピーし、そこから作り直す",
+            "RDS Proxy：Lambda などからの大量の接続をまとめて、DBの負担を減らす"
+          ],
+          "children": [
+            {
+              "id": "rds-multi-az",
+              "name": "マルチAZ（Availability Zone）",
+              "memo": "別の建物に予備を置く",
+              "tags": ["resilience"],
+              "points": [
+                "別のAZに待機用のDBを用意し、データを同時に書き込む（同期レプリケーション）",
+                "障害が起きると自動で待機用DBに切り替わる（フェイルオーバー）",
+                "待機用DBは読み込みには使えない。目的は「壊れにくさ」"
+              ]
+            },
+            {
+              "id": "rds-read-replica",
+              "name": "リードレプリカ",
+              "memo": "読み込み専用のコピーで負荷を分散",
+              "tags": ["performance"],
+              "points": [
+                "少し遅れてデータをコピーする（非同期レプリケーション）読み込み専用のDB",
+                "読み込みの多いアプリの負荷を分散できる。別のリージョンにも作れる",
+                "手動で昇格させて、メインのDBにすることもできる",
+                "目的は「速さ（読み込み性能）」。マルチAZとの違いがよく出題される"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "aurora",
+          "name": "Aurora",
+          "memo": "AWS版の高性能データベース",
+          "tags": ["resilience", "performance"],
+          "points": [
+            "MySQL・PostgreSQL と互換性がある、AWSが作った高性能なデータベース",
+            "3つのAZに合計6つのコピーを自動で保存する",
+            "リードレプリカを最大15個作れ、障害時の切り替えも速い",
+            "Aurora Serverless：使う量に合わせて性能を自動で増減する",
+            "Aurora Global Database：別のリージョンへ1秒未満でコピーでき、災害対策に使える"
+          ]
+        },
+        {
+          "id": "dynamodb",
+          "name": "DynamoDB",
+          "memo": "表にとらわれない超高速データベース",
+          "tags": ["performance"],
+          "points": [
+            "NoSQL（キーと値の組み合わせで保存する）データベース。1桁ミリ秒で応答する",
+            "サーバー管理が不要。容量の決め方はオンデマンド（使った分だけ）とプロビジョンド（あらかじめ決める）",
+            "DAX（DynamoDB Accelerator）：キャッシュを使い、さらに速い応答（マイクロ秒）にする",
+            "グローバルテーブル：複数のリージョンで読み書きできる",
+            "DynamoDB Streams：データの変更をきっかけに Lambda を動かせる"
+          ]
+        },
+        {
+          "id": "elasticache",
+          "name": "ElastiCache",
+          "memo": "よく使うデータを一時置きして高速化",
+          "tags": ["performance"],
+          "points": [
+            "メモリ上にデータを一時的に置く（キャッシュ）サービス。Redis（互換のValkeyを含む）と Memcached に対応",
+            "データベースの読み込み負荷を減らせる。ログイン状態（セッション情報）の保存にも使う",
+            "Redis：コピーやデータの保存ができ、壊れにくい。Memcached：シンプルで高速",
+            "アプリのプログラムを書き換えて、キャッシュを使うようにする必要がある"
+          ]
+        },
+        {
+          "id": "redshift",
+          "name": "Redshift",
+          "memo": "大量データ分析用の倉庫",
+          "points": [
+            "データウェアハウス（DWH：分析用に大量のデータを集めた倉庫）。列ごとにデータを持つので集計が速い",
+            "分析向け。日々の注文処理のような用途には RDS を使う",
+            "Redshift Spectrum：S3 に置いたデータを直接分析できる",
+            "比較：Athena は S3 のデータにSQLで直接問い合わせできるサーバーレスの分析サービス。手軽な分析なら Athena"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "integration",
+      "name": "6. アプリ連携",
+      "memo": "係同士の連絡手段",
+      "children": [
+        {
+          "id": "sqs",
+          "name": "SQS（Simple Queue Service）",
+          "memo": "順番待ちの受付箱",
+          "tags": ["resilience"],
+          "points": [
+            "メッセージを一時的にためて、送る側と受け取る側を切り離す（疎結合）。片方が止まっても、もう片方は困らない",
+            "標準キュー：処理量はほぼ無制限、順番は保証されない。FIFO（First In First Out）キュー：順番どおり・重複なし",
+            "可視性タイムアウト：処理中のメッセージを、ほかの受け取り手から一時的に見えなくする",
+            "デッドレターキュー：何度やっても処理に失敗するメッセージを別の箱に隔離する",
+            "たまっているメッセージの数に合わせて、Auto Scaling でサーバーを増減させる構成がよく出る"
+          ]
+        },
+        {
+          "id": "sns",
+          "name": "SNS（Simple Notification Service）",
+          "memo": "一斉通知",
+          "points": [
+            "1つの送信を、登録している多数の相手へ一斉に配る（パブリッシュ／サブスクライブ型）",
+            "配り先：SQS・Lambda・メール・SMS・HTTP など",
+            "ファンアウト：SNS から複数の SQS に配り、1つの出来事を複数の処理で同時に扱う",
+            "比較：SNS は相手に押し付けて届ける（プッシュ型）、SQS は相手が取りに来る（プル型）"
+          ]
+        },
+        {
+          "id": "eventbridge",
+          "name": "EventBridge",
+          "memo": "「〇〇が起きたら△△する」の自動化",
+          "points": [
+            "旧称は CloudWatch Events。AWSのサービスや外部サービスで起きた出来事を、ルールに従って振り分ける",
+            "決まった時刻に処理を動かす（スケジュール実行）こともできる",
+            "例：EC2が停止したら Lambda を動かして通知する",
+            "出来事をきっかけに処理が動く「イベント駆動型」の設計の中心になる"
+          ]
+        },
+        {
+          "id": "step-functions",
+          "name": "Step Functions",
+          "memo": "複数の処理の手順書",
+          "points": [
+            "複数の Lambda などを、順番・分岐・並列・やり直しを含めた流れ（ワークフロー）として定義する",
+            "今どこまで進んだかを図で確認できる",
+            "Lambda の15分の制限を超える長い処理も、分割してつなげれば実現できる",
+            "人の承認を待つ手順も組み込める"
+          ]
+        },
+        {
+          "id": "api-gateway",
+          "name": "API Gateway",
+          "memo": "外部からの注文受付窓口",
+          "points": [
+            "REST API・HTTP API・WebSocket API を作れる",
+            "Lambda と組み合わせて、サーバーのいらないAPIを作れる",
+            "流量制限（スロットリング）・キャッシュ・認証（Cognito・IAM・Lambda オーソライザー）に対応",
+            "開発用・本番用などのステージを分けて管理できる"
+          ]
+        },
+        {
+          "id": "kinesis",
+          "name": "Kinesis",
+          "memo": "流れ続けるデータをリアルタイム処理",
+          "tags": ["performance"],
+          "points": [
+            "Kinesis Data Streams：次々と流れてくるデータを受け取り、複数の処理で使う",
+            "Amazon Data Firehose（旧 Kinesis Data Firehose）：受け取ったデータを S3 や Redshift などへほぼリアルタイムで自動で届ける。管理不要",
+            "例：Webサイトのクリック履歴、IoT（Internet of Things）機器のセンサー値、ログの収集",
+            "比較：Kinesis は同じデータを複数の処理が読み返せる。SQS は受け取って処理したら削除される"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "management",
+      "name": "7. 監視・管理",
+      "memo": "見張りと記録",
+      "children": [
+        {
+          "id": "cloudwatch",
+          "name": "CloudWatch",
+          "memo": "監視とアラーム",
+          "tags": ["resilience"],
+          "points": [
+            "メトリクス（CPU使用率などの数値）を監視し、決めた値を超えたらアラームを出す",
+            "メモリ使用率やディスクの使用量を見るには、CloudWatch エージェントの導入が必要",
+            "CloudWatch Logs：ログを集めて保存・検索できる",
+            "アラームをきっかけに、Auto Scaling・SNSでの通知・EC2の自動復旧ができる"
+          ]
+        },
+        {
+          "id": "cloudtrail",
+          "name": "CloudTrail",
+          "memo": "誰が何をしたかの操作記録",
+          "tags": ["security"],
+          "points": [
+            "AWSへの操作（APIの呼び出し）を「誰が・いつ・何をしたか」の形で記録する",
+            "監査やセキュリティ調査に使う。何もしなくても直近90日分の記録を見られる",
+            "長く保存するには「証跡」を作って S3 に保存する。全リージョン・組織全体でまとめて有効にできる",
+            "比較：CloudWatch は「性能の見張り」、CloudTrail は「操作の記録」"
+          ]
+        },
+        {
+          "id": "config",
+          "name": "Config",
+          "memo": "設定の変更履歴とルール違反チェック",
+          "tags": ["security"],
+          "points": [
+            "AWSの資源の設定が、いつどう変わったかを記録する",
+            "Configルールで「暗号化されていないEBS」などのルール違反を見つける",
+            "見つけた違反を自動で直す（Systems Manager の自動化と連携）こともできる",
+            "コンプライアンス（社内規定や法令を守ること）の問題で登場する"
+          ]
+        },
+        {
+          "id": "systems-manager",
+          "name": "Systems Manager",
+          "memo": "多数のサーバーをまとめて管理",
+          "points": [
+            "Session Manager：SSH（Secure Shell）の入口を開けず、踏み台サーバーも使わずに EC2 にログインできる",
+            "Patch Manager：多数のサーバーにOSの更新をまとめて適用する",
+            "Run Command：多数のサーバーにコマンドをまとめて実行する",
+            "Parameter Store：設定値や秘密の情報を保管する"
+          ]
+        },
+        {
+          "id": "cloudformation",
+          "name": "CloudFormation",
+          "memo": "環境の設計図から自動で組み立て",
+          "points": [
+            "テンプレート（YAML・JSON形式の設計図）でインフラを管理する。IaC（Infrastructure as Code：インフラをコードで管理すること）",
+            "同じ環境を何度でも、別のリージョンにも、まったく同じように作れる",
+            "「スタック」という単位でまとめて作成・更新・削除できる",
+            "StackSets：複数のアカウント・リージョンにまとめて展開できる"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "migration-cost",
+      "name": "8. 移行・コスト管理",
+      "memo": "引っ越しとお財布の管理",
+      "children": [
+        {
+          "id": "dms",
+          "name": "DMS（Database Migration Service）",
+          "memo": "データベースの引っ越し",
+          "points": [
+            "元のデータベースを動かしたまま、停止時間を最小限にして移行できる",
+            "同じ種類（MySQL → MySQL）でも、違う種類（Oracle → Aurora）でも移行できる",
+            "違う種類への移行では、SCT（Schema Conversion Tool）で表の構造を変換する",
+            "移行中の変更も続けてコピーできる（CDC：Change Data Capture）"
+          ]
+        },
+        {
+          "id": "datasync",
+          "name": "DataSync",
+          "memo": "ファイルの引っ越し",
+          "points": [
+            "社内のファイルサーバー（NFS/SMB）から、S3・EFS・FSx へネットワーク経由でデータを送る",
+            "暗号化・送ったデータが正しいかの確認・スケジュール実行に対応",
+            "社内側にエージェント（専用ソフト）を置いて使う",
+            "比較：回線で送り切れる量なら DataSync、送り切れないほど多いなら Snow Family"
+          ]
+        },
+        {
+          "id": "cost-explorer",
+          "name": "Cost Explorer",
+          "memo": "料金の見える化",
+          "tags": ["cost"],
+          "points": [
+            "過去の料金をグラフで分析し、これからの料金も予測する",
+            "サービス別・タグ別（コスト配分タグ）に集計できる",
+            "リザーブドインスタンスや Savings Plans を買うべきかのおすすめを表示する",
+            "一番細かい請求データが必要なら Cost and Usage Report"
+          ]
+        },
+        {
+          "id": "budgets",
+          "name": "Budgets",
+          "memo": "予算を超えそうなら通知",
+          "tags": ["cost"],
+          "points": [
+            "予算を決めておき、超えそうなとき・超えたときにメールや SNS で知らせる",
+            "料金だけでなく、使用量やリザーブドインスタンスの使用率も見張れる",
+            "予算アクション：超えたときに権限の制限などを自動で実行できる",
+            "比較：Budgets は「見張り番」、Cost Explorer は「家計簿の分析」"
+          ]
+        }
+      ]
+    }
+  ]
+}
