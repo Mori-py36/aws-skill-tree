@@ -3,10 +3,10 @@
   "name": "AWS SAA",
   "memo": "AWS Certified Solutions Architect - Associate の学習ツリー",
   "tagLegend": {
-    "security": "🔒 安全な設計",
-    "resilience": "🛡️ 壊れにくい設計",
-    "performance": "⚡ 速い設計",
-    "cost": "💰 安くする設計"
+    "security": "安全な設計",
+    "resilience": "壊れにくい設計",
+    "performance": "速い設計",
+    "cost": "安くする設計"
   },
   "children": [
     {
