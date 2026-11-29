@@ -8,6 +8,7 @@
 const STATUS_KEY = 'aws-skill-tree:status:v1';    // 覚えた度
 const RECORD_KEY = 'aws-skill-tree:records:v1';   // ○✕の記録
 const HISTORY_KEY = 'aws-skill-tree:question-history:v1';   // 練習問題1問ずつの記録
+const UPDATED_KEY = 'aws-skill-tree:updated:v1';   // 記録を変えた日時（引き継ぎで新しい方を選ぶための消印）
 
 // 覚えた度の3段階（0 → 1 → 2 → 0 … と切り替わる）
 const STATUSES = ['まだ', 'なんとなく', '説明できる'];
@@ -41,6 +42,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 let statusMap = {};               // { 項目のid: 0〜2 }
 let records = {};                 // { 項目のid: { correct, wrong, streak, lastWrong, lastAnswered } }
 let questionHistory = {};        // { 問題のid: { count, correct, wrong, lastAnswered, lastCorrect } }
+let updatedAt = { s: {}, r: {}, h: {} };   // 変えた日時 { s: ランプ, r: ○✕, h: 練習問題 }（消した記録の日時も残す）
+let lastSaved = null;             // 前回保存したときの中身（どこが変わったかを見つけるため）
 let questions = [];               // 練習問題の一覧
 const questionsByItem = new Map(); // 項目のid → その項目の問題
 const itemViews = new Map();      // 項目のid → その項目の画面部品と操作
@@ -59,10 +62,38 @@ function load(key) {
   }
 }
 
+// 記録の中身を、比べやすいように1件ずつ文字にしておく
+function snapshot() {
+  const pick = (map) => Object.fromEntries(Object.entries(map).map(([id, value]) => [id, JSON.stringify(value)]));
+  return { s: pick(statusMap), r: pick(records), h: pick(questionHistory) };
+}
+
+// 前回の保存から変わった記録に、今の日時（消印）を押す
+function stampChanges() {
+  const current = snapshot();
+  if (lastSaved) {
+    const now = nowStamp();
+    ['s', 'r', 'h'].forEach((part) => {
+      const ids = new Set([...Object.keys(current[part]), ...Object.keys(lastSaved[part])]);
+      ids.forEach((id) => {
+        if (current[part][id] !== lastSaved[part][id]) updatedAt[part][id] = now;
+      });
+    });
+  }
+  lastSaved = current;
+}
+
 function save() {
+  stampChanges();
   localStorage.setItem(STATUS_KEY, JSON.stringify(statusMap));
   localStorage.setItem(RECORD_KEY, JSON.stringify(records));
   localStorage.setItem(HISTORY_KEY, JSON.stringify(questionHistory));
+  localStorage.setItem(UPDATED_KEY, JSON.stringify(updatedAt));
+}
+
+function loadUpdatedAt() {
+  const saved = load(UPDATED_KEY);
+  return { s: saved.s ?? {}, r: saved.r ?? {}, h: saved.h ?? {} };
 }
 
 function getStatus(id) {
@@ -160,6 +191,13 @@ function today() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// 今の日時（例：2026-11-29T21:05:30）。日付だけの記録と並べて比べられるよう、この端末の時刻で作る
+function nowStamp() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${today()}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 // 「2026-11-29」を「11/29」に
@@ -1208,15 +1246,304 @@ function setupToolbar() {
     statusMap = {};
     records = {};
     questionHistory = {};
-    save();
+    save();   // 消した日時も残るので、引き継ぎで合体しても古い記録は戻らない
     hideToast();
-    updateQuizStock();
-    itemViews.forEach((view) => {
-      view.paint();
-      view.paintRecord();
+    refreshAll();
+  });
+}
+
+// 記録がまとめて変わったあと、画面を全部描き直す
+function refreshAll() {
+  updateQuizStock();
+  itemViews.forEach((view) => {
+    view.paint();
+    view.paintRecord();
+  });
+  updateProgress();
+  renderRanking();
+}
+
+// =========================================================
+// 記録の引き継ぎ（PC ⇄ スマホ）
+// 記録をまとめて「記録コード」かファイルにし、もう一方の端末で読み込んで合体する。
+// どこにも送らず、運ぶのは本人（LINE・メールなど）
+// =========================================================
+
+const SYNC_APP = 'saa-skill-tree';
+const CODE_PREFIX = 'SAA1.';         // 圧縮した記録コード
+const CODE_PREFIX_PLAIN = 'SAA0.';   // 圧縮できないブラウザで作った記録コード
+
+function buildExport() {
+  return {
+    app: SYNC_APP,
+    version: 1,
+    exportedAt: nowStamp(),
+    status: statusMap,
+    records,
+    history: questionHistory,
+    updatedAt,
+  };
+}
+
+// 文字の並び ⇄ 英数字（URLにも使える Base64）
+function bytesToBase64Url(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlToBytes(text) {
+  const base64 = text.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(base64 + '==='.slice((base64.length + 3) % 4));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
+
+// 記録を圧縮して短い文字列にする（ブラウザに最初からある CompressionStream を使う）
+async function encodeRecordCode() {
+  const json = JSON.stringify(buildExport());
+  if (typeof CompressionStream === 'undefined') {
+    return CODE_PREFIX_PLAIN + bytesToBase64Url(new TextEncoder().encode(json));
+  }
+  const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  return CODE_PREFIX + bytesToBase64Url(bytes);
+}
+
+// 記録コード・ファイルの中身を読み取る
+async function parseIncoming(text) {
+  const trimmed = text.trim();
+  if (!trimmed) throw new Error('記録コードが空です。');
+
+  let data;
+  if (trimmed.startsWith('{')) {
+    data = JSON.parse(trimmed);
+  } else {
+    const code = trimmed.replace(/\s+/g, '');   // 送るときに入った改行や空白は取り除く
+    const plain = code.startsWith(CODE_PREFIX_PLAIN);
+    if (!plain && !code.startsWith(CODE_PREFIX)) throw new Error('このアプリの記録コードではないようです。');
+    let json;
+    try {
+      const bytes = base64UrlToBytes(code.slice(CODE_PREFIX.length));
+      if (plain) {
+        json = new TextDecoder().decode(bytes);
+      } else {
+        if (typeof DecompressionStream === 'undefined') throw new Error('unsupported');
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        json = await new Response(stream).text();
+      }
+    } catch (error) {
+      throw new Error(error.message === 'unsupported'
+        ? 'このブラウザは記録コードの展開に対応していません。ファイルで運んでください。'
+        : '記録コードが途中で切れているか、形が崩れています。');
+    }
+    data = JSON.parse(json);
+  }
+  if (!data || data.app !== SYNC_APP) throw new Error('このアプリの記録ではないようです。');
+  return normalizeIncoming(data);
+}
+
+// 形のおかしな記録は取り込まない
+function normalizeIncoming(data) {
+  const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const entries = (map) => Object.entries(isObject(map) ? map : {});
+  const objectsOnly = (map) => Object.fromEntries(entries(map).filter(([, value]) => isObject(value)));
+  const stringsOnly = (map) => Object.fromEntries(entries(map).filter(([, value]) => typeof value === 'string'));
+  const status = Object.fromEntries(entries(data.status)
+    .filter(([, value]) => Number.isInteger(value) && value >= 0 && value < STATUSES.length));
+  const times = isObject(data.updatedAt) ? data.updatedAt : {};
+  return {
+    exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : '',
+    s: status,
+    r: objectsOnly(data.records),
+    h: objectsOnly(data.history),
+    t: { s: stringsOnly(times.s), r: stringsOnly(times.r), h: stringsOnly(times.h) },
+  };
+}
+
+function describeRecords(s, r, h) {
+  const lamps = Object.values(s).filter((value) => value > 0).length;
+  const answered = Object.values(r).filter((rec) => (rec.correct ?? 0) + (rec.wrong ?? 0) > 0).length;
+  const solved = Object.values(h).filter((rec) => (rec.count ?? 0) > 0).length;
+  return `ランプ ${lamps}項目・○✕ ${answered}項目・練習問題 ${solved}問`;
+}
+
+// 日時がないときに比べる「どれだけ進んだか」
+function progressScore(part, value) {
+  if (value === undefined) return -1;
+  if (part === 's') return value;
+  if (part === 'h') return value.count ?? 0;
+  return (value.correct ?? 0) + (value.wrong ?? 0);
+}
+
+// 合体：項目・問題ごとに、最後に記録した方を残す（日時がなければ進んでいる方）
+function mergeIncoming(incoming) {
+  const local = { s: statusMap, r: records, h: questionHistory };
+  const merged = { s: {}, r: {}, h: {} };
+  const times = { s: {}, r: {}, h: {} };
+  let changed = 0;
+
+  ['s', 'r', 'h'].forEach((part) => {
+    const ids = new Set([
+      ...Object.keys(local[part]), ...Object.keys(updatedAt[part]),
+      ...Object.keys(incoming[part]), ...Object.keys(incoming.t[part]),
+    ]);
+    ids.forEach((id) => {
+      const mine = local[part][id];
+      const theirs = incoming[part][id];
+      const myTime = updatedAt[part][id] ?? '';
+      const theirTime = incoming.t[part][id] ?? '';
+      const takeTheirs = myTime !== theirTime
+        ? theirTime > myTime
+        : progressScore(part, theirs) > progressScore(part, mine);
+      const value = takeTheirs ? theirs : mine;
+      const time = takeTheirs ? theirTime : myTime;
+      if (value !== undefined) merged[part][id] = value;
+      if (time) times[part][id] = time;
+      if (takeTheirs && JSON.stringify(theirs) !== JSON.stringify(mine)) changed += 1;
     });
-    updateProgress();
-    renderRanking();
+  });
+
+  statusMap = merged.s;
+  records = merged.r;
+  questionHistory = merged.h;
+  updatedAt = times;
+  lastSaved = snapshot();   // 読み込んだ記録に「今」の消印を押さないように
+  save();
+  return changed;
+}
+
+// 「2026-11-29T21:05:30」を「11/29 21:05」に
+function shortStamp(stamp) {
+  if (!stamp) return '不明';
+  const [date, time = ''] = stamp.split('T');
+  return `${shortDate(date)} ${time.slice(0, 5)}`.trim();
+}
+
+function setupSync() {
+  const dialog = document.getElementById('sync');
+  const summary = document.getElementById('sync-summary');
+  const output = document.getElementById('sync-output');
+  const outputWrap = document.getElementById('sync-output-wrap');
+  const exportMessage = document.getElementById('sync-export-message');
+  const input = document.getElementById('sync-input');
+  const fileInput = document.getElementById('sync-file');
+  const importMessage = document.getElementById('sync-import-message');
+  const shareButton = document.getElementById('sync-share');
+
+  const setMessage = (element, text, kind = '') => {
+    element.textContent = text;
+    element.className = `sync-message ${kind}`;
+  };
+  const updateSummary = () => {
+    summary.textContent = `この端末の記録：${describeRecords(statusMap, records, questionHistory)}`;
+  };
+
+  shareButton.hidden = typeof navigator.share !== 'function';
+
+  document.getElementById('sync-open').addEventListener('click', () => {
+    updateSummary();
+    outputWrap.hidden = true;
+    output.value = '';
+    input.value = '';
+    setMessage(exportMessage, '');
+    setMessage(importMessage, '');
+    dialog.showModal();
+  });
+  document.getElementById('sync-close').addEventListener('click', () => dialog.close());
+  // 画面の外側（暗いところ）を押したら閉じる
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+
+  const showCode = async () => {
+    const code = await encodeRecordCode();
+    output.value = code;
+    outputWrap.hidden = false;
+    return code;
+  };
+
+  document.getElementById('sync-copy').addEventListener('click', async () => {
+    const code = await showCode();
+    try {
+      await navigator.clipboard.writeText(code);
+      setMessage(exportMessage, `記録コード（${code.length.toLocaleString()}文字）をコピーしました。LINEやメールで自分に送り、もう一方の端末の②に貼り付けてください。`, 'ok');
+    } catch {
+      output.focus();
+      output.select();
+      setMessage(exportMessage, '自動でコピーできませんでした。下の文字列を全部選んでコピーしてください。', 'ng');
+    }
+  });
+
+  shareButton.addEventListener('click', async () => {
+    const code = await showCode();
+    try {
+      await navigator.share({ title: 'SAA Skill Tree の記録', text: code });
+    } catch (error) {
+      if (error.name !== 'AbortError') setMessage(exportMessage, '共有できませんでした。「記録コードをコピー」を使ってください。', 'ng');
+    }
+  });
+
+  document.getElementById('sync-download').addEventListener('click', async () => {
+    const stamp = nowStamp().replace(/[-:]/g, '').replace('T', '-').slice(0, 13);
+    const name = `saa-skill-tree-record-${stamp}.json`;
+    const file = new File([JSON.stringify(buildExport(), null, 1)], name, { type: 'application/json' });
+
+    // スマホでは「共有」から保存先（ファイル・ドライブなど）を選べる方が確実
+    const isTouch = matchMedia('(pointer: coarse)').matches;
+    if (isTouch && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'SAA Skill Tree の記録' });
+        setMessage(exportMessage, `記録ファイル（${name}）を送りました。`, 'ok');
+      } catch (error) {
+        if (error.name !== 'AbortError') setMessage(exportMessage, 'ファイルを共有できませんでした。「記録コードをコピー」を使ってください。', 'ng');
+      }
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const link = el('a');
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMessage(exportMessage, `記録ファイル（${name}）を保存しました。もう一方の端末に移し、②の「ファイルを選ぶ」で読み込んでください。`, 'ok');
+  });
+
+  const importText = async (text) => {
+    let incoming;
+    try {
+      incoming = await parseIncoming(text);
+    } catch (error) {
+      const reason = error instanceof SyntaxError ? '記録が途中で切れているか、形が崩れています。' : error.message;
+      setMessage(importMessage, `読み込めませんでした：${reason}`, 'ng');
+      return;
+    }
+    const ok = confirm(
+      '記録を読み込んで、この端末の記録と合体します。\n\n' +
+      `書き出した日時：${shortStamp(incoming.exportedAt)}\n` +
+      `読み込む記録：${describeRecords(incoming.s, incoming.r, incoming.h)}\n` +
+      `この端末の記録：${describeRecords(statusMap, records, questionHistory)}\n\n` +
+      '項目・問題ごとに、最後に記録した方が残ります。よろしいですか？',
+    );
+    if (!ok) return;
+    const changed = mergeIncoming(incoming);
+    refreshAll();
+    updateSummary();
+    input.value = '';
+    setMessage(importMessage, changed > 0
+      ? `読み込みました。${changed}件の記録を新しくしました。`
+      : '読み込みました。この端末の記録の方が新しかったので、変わったところはありません。', 'ok');
+  };
+
+  document.getElementById('sync-import').addEventListener('click', () => importText(input.value));
+  document.getElementById('sync-pick').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async () => {
+    const [file] = fileInput.files;
+    fileInput.value = '';
+    if (file) importText(await file.text());
   });
 }
 
@@ -1248,6 +1575,8 @@ async function main() {
   statusMap = load(STATUS_KEY);
   records = load(RECORD_KEY);
   questionHistory = load(HISTORY_KEY);
+  updatedAt = loadUpdatedAt();
+  lastSaved = snapshot();
 
   // 問題を項目ごとに分けておく（ツリーにない項目の問題は使わない）
   const categories = data.children ?? [];
@@ -1275,6 +1604,7 @@ async function main() {
   setupSearch();
   setupToast();
   setupQuiz();
+  setupSync();
   setupBranches();
   updateProgress();
   renderRanking();

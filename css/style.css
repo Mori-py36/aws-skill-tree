@@ -1575,6 +1575,130 @@ button {
 }
 
 /* =========================================================
+   記録の引き継ぎ（PC ⇄ スマホ）
+   ========================================================= */
+.sync {
+  width: min(600px, calc(100% - 32px));
+}
+
+.sync-heading {
+  flex: 1;
+  margin: 0;
+  color: var(--silver-hi);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sync-lead {
+  margin: 14px 0 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.sync-lead b {
+  color: var(--text);
+}
+
+.sync-section {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.sync-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sync-title small {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.sync-num {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(169, 203, 255, 0.14);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  transform: translateY(-1px);
+}
+
+.sync-note {
+  margin: 0 0 12px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.sync-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sync-buttons .btn-metal {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.sync-code {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  background: #0d0e11;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-all;
+  resize: vertical;
+}
+
+.sync-section > .sync-code:first-of-type {
+  margin: 0 0 12px;
+}
+
+.sync-code:focus {
+  border-color: rgba(169, 203, 255, 0.5);
+  outline: none;
+}
+
+.sync-message {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.sync-message:empty {
+  display: none;
+}
+
+.sync-message.ok {
+  color: var(--s2);
+}
+
+.sync-message.ng {
+  color: var(--s0);
+}
+
+/* =========================================================
    記録したときの通知（画面の下に出る）
    ========================================================= */
 .toast {
@@ -1719,6 +1843,14 @@ button {
 
   .search input {
     font-size: 16px;   /* 16px 未満だと iPhone で入力時に画面が拡大されてしまうため */
+  }
+
+  .sync-code {
+    font-size: 16px;   /* 同じく、貼り付け欄を押したときに画面が拡大されないように */
+  }
+
+  .sync-section {
+    padding: 14px 12px;
   }
 
   .eyebrow {

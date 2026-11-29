@@ -46,6 +46,10 @@
         <button type="button" id="show-all-memos">表示</button>
         <button type="button" id="hide-all-memos">隠す</button>
       </div>
+      <div class="seg">
+        <span class="seg-label">SYNC</span>
+        <button type="button" id="sync-open">引き継ぎ</button>
+      </div>
       <button type="button" id="reset" class="btn-metal btn-danger">リセット</button>
     </div>
   </nav>
@@ -90,6 +94,43 @@
   <!-- 練習問題の画面（中身は js/app.js が作る） -->
   <dialog id="quiz" class="quiz metal" aria-label="練習問題">
     <div id="quiz-body" class="quiz-inner"></div>
+  </dialog>
+
+  <!-- 記録の引き継ぎ（PC ⇄ スマホ）。動きは js/app.js の setupSync -->
+  <dialog id="sync" class="quiz sync metal" aria-labelledby="sync-title">
+    <div class="quiz-inner">
+      <div class="quiz-top">
+        <span class="quiz-step">SYNC</span>
+        <h2 id="sync-title" class="sync-heading">記録の引き継ぎ</h2>
+        <button type="button" id="sync-close" class="btn-metal quiz-close" aria-label="閉じる">✕</button>
+      </div>
+      <p class="sync-lead">ランプの色・ping-t の○✕・練習問題の記録を、PCとスマホの間で運べます。読み込むと、項目・問題ごとに<b>最後に記録した方</b>が残ります（合体）。記録はどこにも送られません。</p>
+
+      <section class="sync-section">
+        <h3 class="sync-title"><span class="sync-num">1</span>書き出す<small>この端末 → もう一方へ</small></h3>
+        <p id="sync-summary" class="sync-note"></p>
+        <div class="sync-buttons">
+          <button type="button" id="sync-copy" class="btn-primary">記録コードをコピー</button>
+          <button type="button" id="sync-share" class="btn-metal">共有（LINEなど）</button>
+          <button type="button" id="sync-download" class="btn-metal">ファイルに保存</button>
+        </div>
+        <div id="sync-output-wrap" hidden>
+          <textarea id="sync-output" class="sync-code" rows="3" readonly aria-label="記録コード"></textarea>
+        </div>
+        <p id="sync-export-message" class="sync-message" role="status"></p>
+      </section>
+
+      <section class="sync-section">
+        <h3 class="sync-title"><span class="sync-num">2</span>読み込む<small>もう一方 → この端末</small></h3>
+        <textarea id="sync-input" class="sync-code" rows="3" placeholder="ここに記録コードを貼り付け" aria-label="読み込む記録コード" autocomplete="off" spellcheck="false"></textarea>
+        <div class="sync-buttons">
+          <button type="button" id="sync-import" class="btn-primary">貼り付けた記録を読み込む</button>
+          <button type="button" id="sync-pick" class="btn-metal">ファイルを選ぶ</button>
+          <input type="file" id="sync-file" accept=".json,application/json,text/plain" hidden>
+        </div>
+        <p id="sync-import-message" class="sync-message" role="status"></p>
+      </section>
+    </div>
   </dialog>
 
   <!-- 記録したときの通知 -->
