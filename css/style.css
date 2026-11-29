@@ -1699,10 +1699,92 @@ button {
   }
 }
 
-/* さらに細い画面では、試験分野のラベルを隠して○✕ボタンの場所を空ける */
+/* スマホ：上部のバーは固定せず、項目名の幅を広く取り、ボタンを指で押しやすくする */
 @media (max-width: 560px) {
+  .topbar {
+    position: static;
+    gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 12px;
+  }
+
+  .actions {
+    gap: 8px;
+  }
+
+  .seg button,
+  .btn-metal {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .search input {
+    font-size: 16px;   /* 16px 未満だと iPhone で入力時に画面が拡大されてしまうため */
+  }
+
+  .eyebrow {
+    letter-spacing: 0.16em;
+  }
+
+  .tree {
+    padding: 44px 8px 28px 44px;
+  }
+
+  .cat-summary {
+    padding: 16px 14px 14px;
+  }
+
+  .cat-head {
+    gap: 12px;
+  }
+
+  .cat-index {
+    font-size: 26px;
+  }
+
+  .cat-body {
+    padding: 4px 2px 10px;
+  }
+
+  .sublist {
+    margin-left: 14px;
+    padding-left: 4px;
+  }
+
+  .item-title {
+    gap: 6px;
+    padding: 10px 4px 10px 2px;
+  }
+
+  .item-main {
+    font-size: 13.5px;
+    overflow-wrap: anywhere;
+  }
+
+  /* 試験分野のラベルを隠して○✕ボタンの場所を空ける */
   .item-tags {
     display: none;
+  }
+
+  .record {
+    gap: 3px;
+    padding-right: 2px;
+  }
+
+  .rec {
+    min-width: 40px;
+    padding: 7px 6px;
+  }
+
+  .item-memo {
+    margin-left: 0;
+  }
+
+  .ranking {
+    margin-top: 36px;
+  }
+
+  .ground {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
   }
 }
 

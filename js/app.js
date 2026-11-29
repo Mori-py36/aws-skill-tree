@@ -1280,4 +1280,15 @@ async function main() {
   renderRanking();
 }
 
+// 公開したサイト（https）では、圏外でも開けるようにサービスワーカー（sw.js）を登録する。
+// パソコンでの開発中（localhost）は、古いファイルが表示されて紛らわしいので使わない
+function registerServiceWorker() {
+  const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+  if (!('serviceWorker' in navigator) || isLocal || location.protocol !== 'https:') return;
+  navigator.serviceWorker.register('sw.js').catch((error) => {
+    console.warn('サービスワーカーを登録できませんでした', error);
+  });
+}
+
 main();
+registerServiceWorker();
