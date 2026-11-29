@@ -1,0 +1,399 @@
+{
+  "version": 2,
+  "note": "Claude が作成したオリジナル問題。itemId は data/saa-tree.json の項目の id と対応する。正解の choice が2つ以上ある問題は「〇つ選べ」形式になる。問題は消さずに追加していく（id は変えない）。",
+  "questions": [
+    {
+      "id": "rds-1",
+      "itemId": "rds",
+      "question": "本番の RDS for MySQL で、14:05 に作業ミスによる DELETE 文が実行され、重要な注文データが消えた。自動バックアップ（保存期間7日）は有効。本番DBは止めずに、14:04 時点の注文データを取り戻したい。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "ポイントインタイムリカバリで 14:04 を指定して新しいDBインスタンスに復元し、必要なデータを本番DBへ戻す", "correct": true, "explanation": "RDS の復元先は必ず新しいDBインスタンスになるので、本番DBを止めずに済む。秒単位で時刻を指定できるので 14:04 の状態を取り出せる。" },
+        { "text": "ポイントインタイムリカバリで、本番のDBインスタンスそのものを 14:04 の状態に巻き戻す", "correct": false, "explanation": "RDS for MySQL には、今のインスタンスをその場で巻き戻す機能はない。その場で巻き戻せる「バックトラック」は Aurora MySQL だけの機能。" },
+        { "text": "前日の夜に取得した手動スナップショットから、新しいDBインスタンスに復元する", "correct": false, "explanation": "復元はできるが、前日の夜〜14:04 の間に入った注文が含まれない。ポイントインタイムリカバリの方が新しい時点に戻せる。" },
+        { "text": "同じリージョンにあるリードレプリカを昇格させ、そこから注文データを取り出す", "correct": false, "explanation": "リードレプリカには DELETE 文もすぐに複製されているので、消えたデータは残っていない。" }
+      ]
+    },
+    {
+      "id": "rds-2",
+      "itemId": "rds",
+      "question": "Lambda 関数から RDS for PostgreSQL に接続している。アクセスが急に増えると接続数の上限に達してエラーになる。次の条件をすべて満たしたい。・リクエストを絞らずにすべて処理する ・DBのフェイルオーバー時にアプリが待たされる時間を短くする ・DBのパスワードをコードに書かない。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "RDS Proxy を作成して Secrets Manager の認証情報を使うように設定し、Lambda の接続先を Proxy のエンドポイントにする", "correct": true, "explanation": "RDS Proxy は接続を使い回して（コネクションプーリング）接続数を抑える。フェイルオーバー時は Proxy が新しいDBへつなぎ直すので待ち時間も短くなり、認証情報は Secrets Manager から取得できる。" },
+        { "text": "Lambda 関数に予約済み同時実行数を設定し、同時に動く数をDBの接続上限より少なくする", "correct": false, "explanation": "エラーは減るが、上限を超えたリクエストは絞られる（スロットリング）ため「すべて処理する」を満たさない。フェイルオーバーの問題も解決しない。" },
+        { "text": "DBインスタンスクラスを大きくして接続数の上限を増やし、パスワードは Lambda の環境変数に暗号化して保存する", "correct": false, "explanation": "上限が少し増えるだけで、さらにアクセスが増えれば同じ問題が起きる。フェイルオーバー時の待ち時間も短くならない。" },
+        { "text": "ElastiCache for Redis を Lambda と DB の間に置き、DBへの接続をまとめて使い回す", "correct": false, "explanation": "ElastiCache はデータのキャッシュで、DBへの接続を使い回す機能はない。接続をまとめるのは RDS Proxy の役割。" }
+      ]
+    },
+    {
+      "id": "rds-3",
+      "itemId": "rds",
+      "question": "RDS の暗号化について、正しい説明を2つ選べ。",
+      "choices": [
+        { "text": "暗号化されていない既存のDBを暗号化するには、スナップショットを取得し、暗号化を有効にしてコピーし、そのコピーから新しいDBを復元する", "correct": true, "explanation": "動いているDBにあとから暗号化を設定することはできないため、スナップショットを経由して作り直すのが定番の手順。" },
+        { "text": "暗号化したDBから作るリードレプリカ・スナップショット・自動バックアップも、すべて暗号化される", "correct": true, "explanation": "暗号化はDBに関係するデータ全体に引き継がれる。" },
+        { "text": "動いているDBインスタンスの設定を変更すれば、あとから保存時の暗号化を有効にできる", "correct": false, "explanation": "保存時の暗号化は、DBを作るときにしか設定できない。" },
+        { "text": "暗号化したDBから、暗号化されていないリードレプリカを作ることができる", "correct": false, "explanation": "暗号化したDBのリードレプリカは、必ず暗号化される。" },
+        { "text": "保存時の暗号化を有効にすると、アプリとDBの間の通信も自動で SSL/TLS が強制される", "correct": false, "explanation": "保存時の暗号化と通信の暗号化は別の設定。通信を SSL/TLS に限定するには、パラメータグループ（例：PostgreSQL の rds.force_ssl）で設定する。" }
+      ]
+    },
+    {
+      "id": "rds-4",
+      "itemId": "rds",
+      "question": "EC2 上のアプリが RDS for MySQL にユーザー名とパスワードで接続している。セキュリティ監査で次の指摘を受けた。・パスワードを定期的に自動で変更すること ・パスワードを設定ファイルやコードに書かないこと。なお、アプリの接続方式（ユーザー名とパスワード）は変えたくない。最も運用の手間が少ない方法はどれか。",
+      "choices": [
+        { "text": "パスワードを Secrets Manager に保存して自動ローテーションを有効にし、アプリは接続時に Secrets Manager から取得する", "correct": true, "explanation": "Secrets Manager は RDS のパスワードの自動ローテーションに標準で対応している。アプリは接続方式を変えずに、取得先を変えるだけで済む。" },
+        { "text": "パスワードを Systems Manager パラメータストアの SecureString に保存し、アプリは接続時にパラメータストアから取得する", "correct": false, "explanation": "コードに書かないことはできるが、パラメータストアには自動ローテーションの機能がない。自分で Lambda などを作る必要があり手間がかかる。" },
+        { "text": "IAM データベース認証を有効にし、アプリは IAM ロールで認証トークンを取得して接続する", "correct": false, "explanation": "パスワードは不要になるが、アプリの接続方式を「認証トークンを取得して接続する」形に変える必要があり、条件に合わない。" },
+        { "text": "パスワードを KMS で暗号化して設定ファイルに書き、EventBridge と Lambda で毎月パスワードを変更する", "correct": false, "explanation": "暗号化しても設定ファイルに書くことには変わりなく、変更の仕組みも自分で作る必要があり手間が大きい。" }
+      ]
+    },
+    {
+      "id": "rds-5",
+      "itemId": "rds",
+      "question": "RDS for MySQL で、次の2つの問題が起きている。・データが増え続け、ストレージの空きがときどき足りなくなる ・夜間のバッチ処理で書き込みが多く、ストレージの読み書きの性能（IOPS）が足りない。運用の手間を増やさずに解決する方法を2つ選べ。",
+      "choices": [
+        { "text": "ストレージの自動スケーリングを有効にし、上限の容量を設定する", "correct": true, "explanation": "空きが少なくなると自動で容量が増えるので、容量不足を手作業で監視・対応しなくて済む。" },
+        { "text": "ストレージの種類を gp3 にし、容量とは別に必要な IOPS を設定する", "correct": true, "explanation": "gp3 は容量と切り離して IOPS を増やせる。さらに高い性能が必要なら io1/io2（プロビジョンド IOPS）を使う。" },
+        { "text": "リードレプリカを追加し、バッチ処理の書き込みをリードレプリカに分散する", "correct": false, "explanation": "リードレプリカは読み込み専用なので、書き込みは分散できない。" },
+        { "text": "マルチAZ配置を有効にし、待機用DBにも書き込みを分担させる", "correct": false, "explanation": "マルチAZの待機用DBは、障害に備えて待っているだけで、書き込みを分担しない。" },
+        { "text": "ElastiCache を導入し、バッチ処理の書き込みをキャッシュに受け止めさせる", "correct": false, "explanation": "キャッシュは主に読み込みを速くするためのもの。データはDBに書き込む必要があるので、ストレージの性能不足は解決しない。" }
+      ]
+    },
+    {
+      "id": "rds-multi-az-1",
+      "itemId": "rds-multi-az",
+      "question": "ある企業は RDS for PostgreSQL（1台構成）で受注システムを動かしている。次の条件をすべて満たしたい。・AZ に障害が起きたら、自動で切り替わる ・切り替えのとき、確定済みの取引データを失わない ・普段は、待機用のDBにも読み込みの処理を任せて負荷を分けたい。運用の手間が最も少ない方法はどれか。",
+      "choices": [
+        { "text": "マルチAZ DBクラスター（待機用DB2台）に移行し、読み込みはリーダーエンドポイントへ向ける", "correct": true, "explanation": "マルチAZ DBクラスターの待機用DB2台は、読み込みも受け付ける。障害時は自動で切り替わり、データは書き込みの確定前に待機用DBへ届く仕組みのため失われない。" },
+        { "text": "マルチAZ配置（待機用DB1台）を有効にし、読み込みは待機用DBのエンドポイントへ向ける", "correct": false, "explanation": "待機用DBが1台の従来型マルチAZでは、待機用DBに接続することはできない（接続先も用意されない）。" },
+        { "text": "別のAZにリードレプリカを作り、障害時は CloudWatch アラームと Lambda で自動的に昇格させる", "correct": false, "explanation": "リードレプリカへの複製は非同期なので、切り替えのときに最新の取引データを失うことがある。仕組みを自作する手間もかかる。" },
+        { "text": "マルチAZ配置（待機用DB1台）を有効にし、同じAZにリードレプリカを追加して読み込みを任せる", "correct": false, "explanation": "読み込みは分散できるが、「待機用DBに読み込みを任せる」という条件を満たさず、台数が増える分だけ管理も増える。" }
+      ]
+    },
+    {
+      "id": "rds-multi-az-2",
+      "itemId": "rds-multi-az",
+      "question": "RDS for MySQL をマルチAZ配置にしたが、テストでフェイルオーバーさせると、アプリがDBにつながらなくなった。アプリの設定ファイルには、DBの接続先として IP アドレスが書かれている。最も適切な対処はどれか。",
+      "choices": [
+        { "text": "接続先を RDS のエンドポイント（DNS名）に変更し、アプリ側の DNS のキャッシュ時間を短くする", "correct": true, "explanation": "フェイルオーバー時は、エンドポイントの名前はそのままで、向き先のIPアドレスが待機用DBに切り替わる。名前で接続すれば自動でつながる。" },
+        { "text": "待機用DBの IP アドレスも設定ファイルに書いておき、つながらないときはそちらに接続し直す", "correct": false, "explanation": "待機用DBの IP アドレスは利用者には公開されず、切り替えのたびに変わることもある。名前（エンドポイント）で接続するのが正しい。" },
+        { "text": "DBインスタンスに Elastic IP アドレスを割り当て、フェイルオーバー後も同じ IP アドレスを使う", "correct": false, "explanation": "RDS のDBインスタンスには Elastic IP アドレスを割り当てられない。" },
+        { "text": "Route 53 のフェイルオーバールーティングで、メインと待機用の2つの IP アドレスを登録する", "correct": false, "explanation": "RDS のエンドポイント自体が自動で切り替わるので、自分で仕組みを作る必要はない。待機用DBの IP アドレスも分からない。" }
+      ]
+    },
+    {
+      "id": "rds-multi-az-3",
+      "itemId": "rds-multi-az",
+      "question": "RDS のマルチAZ配置（待機用DB1台）で、待機用DBへの自動フェイルオーバーが起きるきっかけになるものを2つ選べ。",
+      "choices": [
+        { "text": "メインのDBがある AZ で障害が起きた", "correct": true, "explanation": "マルチAZの一番の目的。AZ の障害を検知すると、自動で待機用DBに切り替わる。" },
+        { "text": "メインのDBインスタンスのクラス（サイズ）を変更した", "correct": true, "explanation": "クラスの変更は先に待機用DBで行い、切り替えてからメインを変更するため、フェイルオーバーが起きる。止まる時間を短くする工夫。" },
+        { "text": "同じDBから作ったリードレプリカで障害が起きた", "correct": false, "explanation": "リードレプリカはメインDBとは別のDB。リードレプリカの障害では、メインDBは切り替わらない。" },
+        { "text": "メインのDBの CPU 使用率が 80% を超えた", "correct": false, "explanation": "負荷が高いだけでは切り替わらない。性能の問題は、インスタンスクラスの変更やリードレプリカで対処する。" },
+        { "text": "アプリから時間のかかる SQL が実行され、応答が遅くなった", "correct": false, "explanation": "SQL が遅いことは障害ではないので切り替わらない。待機用DBに切り替えても同じ SQL は遅い。" }
+      ]
+    },
+    {
+      "id": "rds-multi-az-4",
+      "itemId": "rds-multi-az",
+      "question": "社内の開発チーム用の RDS for MySQL がある。利用は平日 9時〜19時だけで、障害が起きたら数時間止まってもよい。データは開発用で、1日前の状態に戻れれば十分。最もコストを抑えられる方法はどれか。",
+      "choices": [
+        { "text": "シングルAZ で運用し、EventBridge スケジューラーと Lambda で、使わない夜間と週末は DB を停止する", "correct": true, "explanation": "止まってもよい環境なのでマルチAZは不要。停止中はインスタンスの料金がかからない。なお停止は最大7日で自動的に起動するため、スケジュールで止め直す仕組みが向いている。" },
+        { "text": "マルチAZ配置で運用し、使わない夜間と週末は DB を停止する", "correct": false, "explanation": "マルチAZは待機用DBの分も料金がかかる。数時間止まってもよい開発環境には不要。" },
+        { "text": "シングルAZ で、3年契約・全額前払いのリザーブドインスタンスを購入して24時間動かす", "correct": false, "explanation": "割引はあるが、使わない夜間・週末も含めて料金を払うことになる。平日の昼だけ（週の約3割）使うなら、停止した方が安い。" },
+        { "text": "毎晩スナップショットを取ってから DB を削除し、毎朝スナップショットから復元する", "correct": false, "explanation": "料金は下がるが、毎日の復元に時間がかかり、接続先の名前も変わるなど運用の手間が大きい。停止・起動で十分。" }
+      ]
+    },
+    {
+      "id": "rds-multi-az-5",
+      "itemId": "rds-multi-az",
+      "question": "RDS for MySQL でマルチAZ配置（待機用DB1台）を有効にしたところ、書き込みの応答時間がわずかに長くなった。考えられる理由として最も適切なものはどれか。",
+      "choices": [
+        { "text": "書き込みのたびに、別の AZ にある待機用DBへの書き込み（同期レプリケーション）の完了を待つため", "correct": true, "explanation": "マルチAZではデータを失わないよう、待機用DBにも書き終わってから完了とする。AZ 間の通信の分だけ、書き込みが少し遅くなる。" },
+        { "text": "待機用DBが読み込みの処理も受け付けるようになり、メインのDBの負荷が増えたため", "correct": false, "explanation": "従来型のマルチAZの待機用DBは、読み込みを受け付けない。" },
+        { "text": "待機用DBへの非同期レプリケーションで、データが届くまで書き込みが止められるため", "correct": false, "explanation": "マルチAZは非同期ではなく同期レプリケーション。非同期なら書き込みを待たないので、応答時間は長くならない。" },
+        { "text": "待機用DBが別のリージョンに作られ、リージョン間の通信に時間がかかるため", "correct": false, "explanation": "待機用DBは同じリージョン内の別の AZ に作られる。" }
+      ]
+    },
+    {
+      "id": "rds-read-replica-1",
+      "itemId": "rds-read-replica",
+      "question": "本番の RDS for MySQL に対して、営業部門が日中に何度も重い集計 SQL を実行し、注文処理が遅くなっている。集計は数分前までのデータで十分だが、日中に随時実行できる必要がある。注文処理への影響をなくすのに最も適切な方法はどれか。",
+      "choices": [
+        { "text": "リードレプリカを作成し、営業部門の集計の接続先をリードレプリカのエンドポイントにする", "correct": true, "explanation": "集計をリードレプリカに任せれば、本番DBの負荷が減る。複製のわずかな遅れも「数分前のデータで十分」という条件なら問題ない。" },
+        { "text": "マルチAZ配置（待機用DB1台）を有効にし、集計の接続先を待機用DBにする", "correct": false, "explanation": "従来型のマルチAZの待機用DBには接続できない。" },
+        { "text": "集計 SQL を夜間のバッチ処理にまとめ、日中は実行できないようにする", "correct": false, "explanation": "本番への影響は減るが、「日中に随時実行できる」という条件を満たさない。" },
+        { "text": "ElastiCache を導入し、集計の結果をキャッシュして使い回す", "correct": false, "explanation": "毎回条件の違う集計では、キャッシュが当たらず効果が薄い。キャッシュする仕組みをアプリに作る手間もかかる。" }
+      ]
+    },
+    {
+      "id": "rds-read-replica-2",
+      "itemId": "rds-read-replica",
+      "question": "東京リージョンの RDS for MySQL について、災害対策の要件が決まった。・東京リージョン全体が使えなくなっても大阪リージョンで再開できる ・失ってよいデータは最大で数分ぶん ・今の RDS for MySQL のまま使い、別のデータベースへの移行はしない。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "大阪リージョンにクロスリージョンリードレプリカを作成し、災害時はそれを昇格させてメインのDBにする", "correct": true, "explanation": "複製の遅れは通常数秒〜数分なので、失うデータを数分以内に抑えられる。RDS for MySQL のまま実現できる。" },
+        { "text": "Aurora MySQL に移行し、Aurora Global Database で大阪リージョンにセカンダリを作る", "correct": false, "explanation": "要件は満たせるが、「別のデータベースへの移行はしない」という条件に合わない。" },
+        { "text": "毎日の自動スナップショットを、大阪リージョンに自動でコピーする設定にする", "correct": false, "explanation": "スナップショットは1日1回なので、最大で約1日分のデータを失う。「数分ぶん」の条件を満たさない。" },
+        { "text": "AWS Backup のバックアッププランで、日次のバックアップを大阪リージョンにコピーする", "correct": false, "explanation": "これも1日1回のバックアップなので、失うデータが「数分ぶん」に収まらない。" }
+      ]
+    },
+    {
+      "id": "rds-read-replica-3",
+      "itemId": "rds-read-replica",
+      "question": "RDS のリードレプリカについて、正しい説明を2つ選べ。",
+      "choices": [
+        { "text": "元のDBからの複製は非同期なので、リードレプリカのデータが少し遅れることがある", "correct": true, "explanation": "書き込みの完了を待たずに後から複製するため、遅れ（レプリカラグ）が出ることがある。" },
+        { "text": "リードレプリカを昇格させると、書き込みもできる独立したDBになり、元のDBとの複製は止まる", "correct": true, "explanation": "昇格は「独り立ち」のようなもの。元のDBとは切り離され、別のDBとして使われる。" },
+        { "text": "自動バックアップを無効にした元のDBからでも、リードレプリカを作成できる", "correct": false, "explanation": "リードレプリカを作るには、元のDBで自動バックアップが有効になっている必要がある。" },
+        { "text": "元のDBに障害が起きると、リードレプリカが自動でメインのDBに昇格する", "correct": false, "explanation": "RDS のリードレプリカは自動では昇格しない。自動で切り替えたいならマルチAZを使う。" },
+        { "text": "リードレプリカは、元のDBと同じ AZ の中にしか作成できない", "correct": false, "explanation": "別の AZ にも、別のリージョンにも作成できる。" }
+      ]
+    },
+    {
+      "id": "rds-read-replica-4",
+      "itemId": "rds-read-replica",
+      "question": "ECサイトでは、読み込みをすべてリードレプリカに向けている。利用者が注文した直後に「注文履歴」画面を開くと、今した注文が表示されないことがあると苦情が来た。ほかの画面の読み込みは今のままリードレプリカを使いたい。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "注文直後に表示する「注文履歴」画面の読み込みだけ、メインのDBから読むようにする", "correct": true, "explanation": "原因は非同期の複製による遅れ。必ず最新のデータが必要な画面だけメインのDBから読めば、ほかの画面の負荷分散はそのまま保てる。" },
+        { "text": "リードレプリカの台数を増やして、読み込みの負荷を分散する", "correct": false, "explanation": "台数を増やしても、複製の遅れはなくならない。" },
+        { "text": "マルチAZ配置を有効にして、同期レプリケーションにする", "correct": false, "explanation": "マルチAZで同期されるのは待機用DBで、リードレプリカは非同期のまま。待機用DBから読むこともできない。" },
+        { "text": "リードレプリカのインスタンスクラスを、メインのDBより小さくして費用を下げる", "correct": false, "explanation": "小さくすると複製の処理が追いつかず、遅れがかえって大きくなる可能性がある。" }
+      ]
+    },
+    {
+      "id": "rds-read-replica-5",
+      "itemId": "rds-read-replica",
+      "question": "RDS for MySQL に5台のリードレプリカを作った。アプリからは1つの接続先（名前）を使い、読み込みを5台に分散させたい。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "Route 53 で1つのレコード名に5台のエンドポイントを登録し、加重ルーティングで振り分ける", "correct": true, "explanation": "RDS for MySQL には読み込みをまとめる接続先がないので、Route 53 の加重ルーティングで1つの名前から分散させるのが定番。" },
+        { "text": "RDS のリーダーエンドポイントを使い、5台に自動で振り分ける", "correct": false, "explanation": "リーダーエンドポイントは Aurora（とマルチAZ DBクラスター）の機能。RDS for MySQL のリードレプリカには用意されない。" },
+        { "text": "Application Load Balancer のターゲットに5台のリードレプリカを登録する", "correct": false, "explanation": "ALB は HTTP/HTTPS の通信を振り分けるもので、データベースの通信（MySQL の通信）には使えない。" },
+        { "text": "ElastiCache for Redis を前に置き、読み込みを5台に振り分けさせる", "correct": false, "explanation": "ElastiCache はキャッシュで、DBへの通信を振り分ける機能はない。" }
+      ]
+    },
+    {
+      "id": "aurora-1",
+      "itemId": "aurora",
+      "question": "世界展開するアプリで Aurora MySQL を使っている。次の条件をすべて満たしたい。・リージョン全体の障害時に、別のリージョンで1分程度で処理を再開する ・別のリージョンへの複製の遅れは通常1秒程度に抑える ・別のリージョンの利用者の読み込みも速くする。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "Aurora Global Database を作成し、別のリージョンにセカンダリクラスターを置く", "correct": true, "explanation": "ストレージの仕組みで複製するため、遅れは通常1秒未満。障害時はセカンダリを短時間でメインに切り替えられ、普段はセカンダリで読み込みを処理できる。" },
+        { "text": "別のリージョンに、MySQL の binlog を使ったクロスリージョンの Aurora リードレプリカを作る", "correct": false, "explanation": "作れるが、データベースのログを送る方式なので、負荷によって遅れが大きくなりやすく、昇格にも時間がかかる。1秒程度の条件には Global Database が向く。" },
+        { "text": "同じリージョン内の別の AZ に Aurora レプリカを追加し、フェイルオーバー先にする", "correct": false, "explanation": "同じリージョンの中の対策なので、リージョン全体の障害には対応できない。" },
+        { "text": "DynamoDB のグローバルテーブルに作り替え、複数のリージョンで読み書きする", "correct": false, "explanation": "DynamoDB は MySQL と互換性がなく、アプリの作り直しが必要になる。" }
+      ]
+    },
+    {
+      "id": "aurora-2",
+      "itemId": "aurora",
+      "question": "新しく公開するアプリで Aurora MySQL を使う。利用量はまったく予測できず、書き込みも読み込みも急に増えることがある。夜間はほとんど使われない。DBの処理能力を自動で増減させ、使っていない時間の費用を抑えたい。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "Aurora Serverless v2 を使い、最小・最大の容量（ACU）を設定する", "correct": true, "explanation": "書き込みを担当する DB も含めて、負荷に合わせて細かく自動で処理能力が増減し、使った分だけ料金がかかる。" },
+        { "text": "Aurora のプロビジョンド構成にし、Aurora レプリカの Auto Scaling を設定する", "correct": false, "explanation": "増減するのは読み込み用のレプリカの台数だけ。書き込みを担当する DB の大きさは固定なので、書き込みの急増に対応できない。" },
+        { "text": "大きめのプロビジョンドの DB インスタンスに、1年契約のリザーブドインスタンスを適用する", "correct": false, "explanation": "割引はあるが、ほとんど使わない夜間も大きな DB の料金を払い続けることになる。" },
+        { "text": "Aurora のストレージの自動拡張を有効にし、負荷が増えたら処理能力も自動で上がるようにする", "correct": false, "explanation": "Aurora のストレージは最初から自動で増えるが、これは容量の話。処理能力（CPU やメモリ）は増えない。" }
+      ]
+    },
+    {
+      "id": "aurora-3",
+      "itemId": "aurora",
+      "question": "Aurora の仕組みについて、正しい説明を2つ選べ。",
+      "choices": [
+        { "text": "データは3つの AZ に合計6つのコピーとして保存される", "correct": true, "explanation": "1つの AZ が丸ごと壊れても、データは失われず読み書きを続けられる作り。" },
+        { "text": "ストレージは使用量に合わせて自動で増えるので、事前に容量を決めなくてよい", "correct": true, "explanation": "10GB 単位で自動で増える（最大 128TiB）。容量不足の監視が不要になる。" },
+        { "text": "Aurora レプリカは、1つのクラスターに最大5台まで作成できる", "correct": false, "explanation": "Aurora レプリカは1つのクラスターに最大15台まで作成できる。" },
+        { "text": "Aurora レプリカは、それぞれが自分専用のストレージを持ち、メインからデータを複製する", "correct": false, "explanation": "メインとレプリカは同じストレージを共有している。だから複製の遅れが小さい（通常 100 ミリ秒未満）。" },
+        { "text": "書き込み用の DB に障害が起きたときの切り替えは、管理者が手動で行う必要がある", "correct": false, "explanation": "Aurora レプリカがあれば、自動でレプリカが新しい書き込み用 DB に昇格する。" }
+      ]
+    },
+    {
+      "id": "aurora-4",
+      "itemId": "aurora",
+      "question": "Aurora MySQL で、作業ミスにより WHERE 句のない UPDATE 文が実行された。10分前の状態に、できるだけ早く戻したい。新しいクラスターは作らず、接続先も変えたくない。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "バックトラックで、クラスターを10分前の時点に巻き戻す", "correct": true, "explanation": "バックトラックは Aurora MySQL の機能で、今のクラスターをその場で指定した時点に巻き戻す。新しいクラスターも不要で、数分で終わる（事前に有効化が必要）。" },
+        { "text": "ポイントインタイムリカバリで、10分前の時点に復元する", "correct": false, "explanation": "復元先は新しいクラスターになるので、接続先が変わる。復元にも時間がかかる。" },
+        { "text": "Aurora のクローン機能で、クラスターのコピーを作成する", "correct": false, "explanation": "クローンは「今の状態」のコピーなので、すでに間違った UPDATE の後のデータになる。" },
+        { "text": "Aurora レプリカを書き込み用の DB に昇格させる", "correct": false, "explanation": "レプリカは同じストレージを共有しているので、UPDATE の影響をそのまま受けている。" }
+      ]
+    },
+    {
+      "id": "aurora-5",
+      "itemId": "aurora",
+      "question": "Aurora MySQL のクラスターに、大きなレプリカ2台と小さなレプリカ4台がある。分析用の重い SQL は大きなレプリカ2台だけで、通常の読み込みは小さなレプリカ4台だけで処理したい。運用の手間が最も少ない方法はどれか。",
+      "choices": [
+        { "text": "大きなレプリカ2台と小さなレプリカ4台それぞれのカスタムエンドポイントを作り、用途ごとに接続先を分ける", "correct": true, "explanation": "カスタムエンドポイントは、選んだレプリカのグループだけに振り分ける接続先。レプリカの入れ替えがあっても接続先の名前は変わらない。" },
+        { "text": "リーダーエンドポイントを使い、分析用と通常用の両方の接続先にする", "correct": false, "explanation": "リーダーエンドポイントは全部のレプリカに振り分けるので、重い SQL が小さなレプリカにも届いてしまう。" },
+        { "text": "アプリの設定に6台それぞれのインスタンスエンドポイントを書き、アプリ側で振り分ける", "correct": false, "explanation": "実現はできるが、レプリカの追加や障害のたびにアプリの設定を直す必要があり、手間が大きい。" },
+        { "text": "Route 53 の加重ルーティングで、用途ごとにレプリカのエンドポイントを登録する", "correct": false, "explanation": "実現はできるが、Aurora には同じことができるカスタムエンドポイントがあるので、わざわざ自分で管理する必要はない。" }
+      ]
+    },
+    {
+      "id": "dynamodb-1",
+      "itemId": "dynamodb",
+      "question": "オンラインゲームで、プレイヤーの状態をキー（プレイヤーID）で読み書きする。次の条件をすべて満たしたい。・イベント時は1秒間に数万件の書き込みが急に発生し、量は予測できない ・どれだけ増えても1桁ミリ秒で応答する ・データを失ってはならない ・サーバーの管理はしない。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "DynamoDB をオンデマンドモードで使う", "correct": true, "explanation": "オンデマンドモードは、事前に容量を決めなくても急な増加に合わせて処理する。データは複数の AZ に保存され、サーバー管理も不要。" },
+        { "text": "DynamoDB をプロビジョンドモードで使い、平均的な量に合わせた容量を固定で設定する", "correct": false, "explanation": "設定した容量を超える急な書き込みは制限され（スロットリング）、エラーになる。予測できない量には向かない。" },
+        { "text": "ElastiCache for Redis を、データの保存場所として使う", "correct": false, "explanation": "速いが、メモリにデータを置くキャッシュなので、障害時にデータを失う可能性がある。「データを失ってはならない」に合わない。" },
+        { "text": "Aurora MySQL にリードレプリカを15台追加する", "correct": false, "explanation": "リードレプリカで増やせるのは読み込みだけ。書き込みは1台の書き込み用 DB が担当するので、急な書き込みの増加に対応できない。" }
+      ]
+    },
+    {
+      "id": "dynamodb-2",
+      "itemId": "dynamodb",
+      "question": "DynamoDB のテーブルへの読み込みは数ミリ秒で返ってくるが、同じ項目への読み込みが非常に多く、さらに速いマイクロ秒単位の応答にしたい。アプリのコードの変更は最小限にしたい。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "DynamoDB Accelerator（DAX）のクラスターを作り、アプリの接続先を DAX にする", "correct": true, "explanation": "DAX は DynamoDB 専用のキャッシュで、DynamoDB と同じ呼び出し方で使える。接続先を変えるだけでマイクロ秒単位の応答になる。" },
+        { "text": "ElastiCache for Redis を導入し、「キャッシュになければ DynamoDB から読む」処理をアプリに追加する", "correct": false, "explanation": "速くはなるが、キャッシュを確認・更新する処理をアプリに書く必要があり、コードの変更が大きい。" },
+        { "text": "テーブルをオンデマンドモードに変更する", "correct": false, "explanation": "処理できる量の上限の考え方が変わるだけで、1回あたりの応答は速くならない。" },
+        { "text": "グローバルセカンダリインデックス（GSI）を追加し、読み込みをインデックスに分散する", "correct": false, "explanation": "GSI は別のキーで検索するための仕組み。応答がマイクロ秒単位になるわけではない。" }
+      ]
+    },
+    {
+      "id": "dynamodb-3",
+      "itemId": "dynamodb",
+      "question": "DynamoDB のテーブルについて、次の要件がある。・誤って書き換えたり削除したりしたデータを、過去35日以内の好きな時点に戻せる ・月に1回のバックアップを1年間保存する。要件を満たす方法を2つ選べ。",
+      "choices": [
+        { "text": "ポイントインタイムリカバリ（PITR）を有効にする", "correct": true, "explanation": "有効にすると、過去35日以内の任意の秒の状態に復元できる。" },
+        { "text": "AWS Backup のバックアッププランで月1回のバックアップを作り、保存期間を1年にする", "correct": true, "explanation": "AWS Backup なら、バックアップの頻度と保存期間をまとめて自動で管理できる。" },
+        { "text": "DynamoDB Streams を有効にして、変更の履歴を残す", "correct": false, "explanation": "Streams の変更履歴は24時間しか残らない。35日前に戻すことはできない。" },
+        { "text": "TTL（有効期限）を設定して、古いデータを自動で残す", "correct": false, "explanation": "TTL は期限が切れたデータを自動で「削除する」機能。残す機能ではない。" },
+        { "text": "グローバルテーブルで別のリージョンにも複製する", "correct": false, "explanation": "削除や書き換えも別のリージョンにすぐ複製されるので、誤操作から戻す手段にはならない。" }
+      ]
+    },
+    {
+      "id": "dynamodb-4",
+      "itemId": "dynamodb",
+      "question": "Webアプリのログイン情報（セッション）を DynamoDB に保存している。最後の操作から24時間たったセッションは自動で削除したい。追加の費用をかけず、運用の手間も最小にしたい。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "各項目に「削除してよい時刻」の属性を持たせ、その属性を TTL（有効期限）に設定する", "correct": true, "explanation": "TTL を設定すると、時刻を過ぎた項目を DynamoDB が自動で削除する。TTL による削除には書き込みの料金がかからない。" },
+        { "text": "EventBridge スケジューラーで1時間ごとに Lambda を動かし、テーブル全体をスキャンして古い項目を削除する", "correct": false, "explanation": "実現はできるが、スキャンと削除に料金がかかり、Lambda の管理も必要になる。" },
+        { "text": "DynamoDB Streams を有効にし、Lambda で24時間前の項目を見つけて削除する", "correct": false, "explanation": "Streams は「変更があったとき」に動く仕組みで、時間がたったことを検知する機能ではない。" },
+        { "text": "テーブルを毎日作り直し、古いテーブルを丸ごと削除する", "correct": false, "explanation": "直前まで使っていたセッションも消えてしまう。テーブルを切り替える仕組みも必要で手間が大きい。" }
+      ]
+    },
+    {
+      "id": "dynamodb-5",
+      "itemId": "dynamodb",
+      "question": "DynamoDB のテーブルで、パーティションキーを「商品ID」にしている。人気商品のセール中、特定の1つの商品IDへの書き込みが集中してスロットリングが起きた。テーブル全体で設定した書き込み容量にはまだ余裕がある。最も適切な対処はどれか。",
+      "choices": [
+        { "text": "パーティションキーにランダムな番号（例：商品ID#1〜商品ID#10）を付けて、書き込みを複数のパーティションに分散させる", "correct": true, "explanation": "1つのキーへの書き込みは1つのパーティションに集中し、パーティションごとの上限に当たる。キーを分けて（書き込みシャーディング）散らせば、テーブル全体の容量を使える。" },
+        { "text": "テーブル全体の書き込み容量（WCU）をさらに増やす", "correct": false, "explanation": "テーブル全体にはすでに余裕がある。1つのパーティションの上限は変わらないので、集中は解消しない。" },
+        { "text": "DynamoDB Accelerator（DAX）を導入する", "correct": false, "explanation": "DAX は読み込みを速くするキャッシュ。書き込みの集中は解消しない。" },
+        { "text": "グローバルセカンダリインデックス（GSI）を追加する", "correct": false, "explanation": "GSI は別のキーで検索するための仕組み。元のテーブルへの書き込みの集中は変わらず、GSI への書き込みも増える。" }
+      ]
+    },
+    {
+      "id": "elasticache-1",
+      "itemId": "elasticache",
+      "question": "ECサイトの商品情報は、読み込みが非常に多く、更新は1日数回しかない。RDS の負荷を下げるため ElastiCache を導入する。次の条件を満たしたい。・実際に読まれたデータだけをキャッシュに置き、メモリを無駄にしない ・商品情報が更新されてから、最大5分以内に新しい内容が表示されればよい。最も適切なキャッシュの使い方はどれか。",
+      "choices": [
+        { "text": "遅延読み込み（キャッシュになければ DB から読んでキャッシュに入れる）にし、TTL を5分に設定する", "correct": true, "explanation": "遅延読み込みは読まれたデータだけを置くので、メモリを無駄にしない。TTL を5分にすれば、古いデータも最大5分で入れ替わる。" },
+        { "text": "書き込みスルー（DB に書くたびに必ずキャッシュも更新する）にし、TTL は設定しない", "correct": false, "explanation": "常に新しい内容になるが、一度も読まれないデータまでキャッシュに置くので、メモリを無駄にする。" },
+        { "text": "遅延読み込みにし、TTL は設定せずにキャッシュのデータをずっと使い続ける", "correct": false, "explanation": "更新された商品情報がいつまでも反映されず、「5分以内」の条件を満たさない。" },
+        { "text": "毎晩すべての商品情報をキャッシュに読み込み、日中はキャッシュだけを使う", "correct": false, "explanation": "読まれない商品までメモリに置くうえ、日中の更新が翌日まで反映されない。" }
+      ]
+    },
+    {
+      "id": "elasticache-2",
+      "itemId": "elasticache",
+      "question": "Auto Scaling で台数が増減する EC2 で Webアプリを動かしている。ログイン情報（セッション）を各 EC2 のメモリに置いているため、台数が減るとログアウトされてしまう。次の条件をすべて満たしたい。・どの EC2 からも同じセッションを使える ・セッションの読み書きはサブミリ秒（1ミリ秒未満）で応答する。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "セッションを ElastiCache for Redis に保存する", "correct": true, "explanation": "EC2 の外の共有の場所にメモリで置くので、どの EC2 からも使え、応答はサブミリ秒。セッション保存の定番。" },
+        { "text": "セッションを DynamoDB のテーブルに保存する", "correct": false, "explanation": "共有の場所としては使えるが、応答は1桁ミリ秒で、「サブミリ秒」の条件には ElastiCache の方が合う。" },
+        { "text": "ALB のスティッキーセッションを有効にし、同じ利用者を同じ EC2 に振り分け続ける", "correct": false, "explanation": "その EC2 が削除されればセッションは失われる。今と同じ問題が起きる。" },
+        { "text": "セッションを EFS（Elastic File System）にファイルとして保存し、全 EC2 から共有する", "correct": false, "explanation": "共有はできるが、ファイルの読み書きはメモリより遅く、サブミリ秒の応答は難しい。" }
+      ]
+    },
+    {
+      "id": "elasticache-3",
+      "itemId": "elasticache",
+      "question": "ElastiCache で、Memcached ではなく Redis（または Valkey）を選ぶ理由として、正しいものを2つ選べ。",
+      "choices": [
+        { "text": "レプリカを作り、障害時に自動でフェイルオーバーできる", "correct": true, "explanation": "Redis はレプリケーションとマルチAZの自動フェイルオーバーに対応している。Memcached にはない。" },
+        { "text": "スナップショットでバックアップを取り、復元できる", "correct": true, "explanation": "Redis はデータを保存しておける。Memcached は再起動するとデータが消え、バックアップの機能もない。" },
+        { "text": "1つのノードで複数の CPU を同時に使う（マルチスレッド）作りが基本なので、シンプルな処理を大量にさばける", "correct": false, "explanation": "これは Memcached の特徴。シンプルなキャッシュをマルチスレッドで処理したいなら Memcached が向く。" },
+        { "text": "データをディスクに直接置くので、メモリの大きさを気にせず使える", "correct": false, "explanation": "Redis もメモリにデータを置くキャッシュ。メモリの大きさが上限になる。" },
+        { "text": "キーと値の文字列しか扱えないので、仕組みが単純で設定が少ない", "correct": false, "explanation": "単純さは Memcached の特徴。Redis はリストやソート済みセットなど、いろいろなデータの形を扱える。" }
+      ]
+    },
+    {
+      "id": "elasticache-4",
+      "itemId": "elasticache",
+      "question": "オンラインゲームで、全プレイヤーのスコアのランキング（上位100人と、自分の順位）をリアルタイムで表示したい。スコアは1秒間に数千回更新される。運用の手間が少なく、最も速く実現できる方法はどれか。",
+      "choices": [
+        { "text": "ElastiCache for Redis のソート済みセット（Sorted Set）でスコアを管理する", "correct": true, "explanation": "ソート済みセットは、スコアを入れるだけで自動で順位順に並べてくれる Redis の機能。上位の取得や自分の順位の確認が一瞬でできる。ランキングの定番。" },
+        { "text": "DynamoDB にスコアを保存し、表示のたびにテーブル全体をスキャンして並べ替える", "correct": false, "explanation": "表示のたびに全件を読むので、遅く、読み込みの料金も大きい。" },
+        { "text": "ElastiCache for Memcached にスコアを保存し、アプリで並べ替える", "correct": false, "explanation": "Memcached は並べ替えの機能を持たないので、全件を取り出してアプリで並べる必要があり遅い。" },
+        { "text": "RDS にスコアを保存し、表示のたびに ORDER BY で並べ替える", "correct": false, "explanation": "更新と並べ替えが毎秒数千回 DB に集中し、負荷が高くなる。" }
+      ]
+    },
+    {
+      "id": "elasticache-5",
+      "itemId": "elasticache",
+      "question": "個人情報を含むデータを ElastiCache for Redis に置くことになった。セキュリティの要件は次のとおり。・アプリと Redis の間の通信を暗号化する ・Redis が保存するデータ（スナップショットなど）を暗号化する ・接続するときにパスワードによる認証を行う。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "転送中の暗号化と保存時の暗号化を有効にし、Redis AUTH（またはユーザーごとのアクセス制御）で認証する", "correct": true, "explanation": "ElastiCache の機能だけで3つの要件を満たせる。転送中の暗号化を有効にすると、パスワードによる認証も使える。" },
+        { "text": "セキュリティグループで、アプリの EC2 からの通信だけを許可する", "correct": false, "explanation": "通信できる相手を絞るのは大切だが、暗号化やパスワード認証の要件は満たさない。" },
+        { "text": "アプリ側で KMS を使ってデータを暗号化してから Redis に保存する", "correct": false, "explanation": "保存するデータは暗号化できるが、アプリの作り込みが必要で、接続時の認証の要件も満たさない。" },
+        { "text": "VPC エンドポイントを作成し、Redis への通信を AWS のネットワーク内に閉じる", "correct": false, "explanation": "ElastiCache はもともと VPC の中で動くので、VPC エンドポイントは関係ない。暗号化や認証の要件も満たさない。" }
+      ]
+    },
+    {
+      "id": "redshift-1",
+      "itemId": "redshift",
+      "question": "数年分、数十TB の売上データを分析したい。BI ツールから、毎日数百人の社員が、複数の表を結合した重い集計 SQL を何度も実行する。いつでも安定した速さで応答することが求められる。最も適切なサービスはどれか。",
+      "choices": [
+        { "text": "Amazon Redshift", "correct": true, "explanation": "大量のデータを分析するためのデータウェアハウス。列ごとにデータを持ち、複数のノードで並列に処理するので、多人数の重い集計でも安定して速い。" },
+        { "text": "Amazon Athena で S3 のデータに直接 SQL を実行する", "correct": false, "explanation": "たまに分析するには便利だが、毎日数百人が重い集計を何度も実行すると、読み込んだ量に応じた料金が大きくなり、速さも安定しにくい。" },
+        { "text": "最大サイズのインスタンスの Aurora PostgreSQL", "correct": false, "explanation": "Aurora は注文処理のような1件ずつの読み書き向け。数十TB の集計には向かない。" },
+        { "text": "DynamoDB にデータを入れ、グローバルセカンダリインデックスで集計する", "correct": false, "explanation": "DynamoDB はキーで素早く読み書きするデータベースで、表の結合や複雑な集計はできない。" }
+      ]
+    },
+    {
+      "id": "redshift-2",
+      "itemId": "redshift",
+      "question": "S3 に CSV 形式のアクセスログが毎日たまっている。月に数回だけ、ログ全体に SQL を実行して分析したい。データを S3 から別の場所に移したり、サーバーを用意したりはしたくない。最もコスト効率のよい方法はどれか。",
+      "choices": [
+        { "text": "AWS Glue のデータカタログで表の定義を作り、Amazon Athena で S3 のデータに直接 SQL を実行する", "correct": true, "explanation": "Athena はサーバーの準備が不要で、実行した SQL が読み込んだ量の分だけ料金がかかる。月に数回の分析なら最も安い。" },
+        { "text": "Redshift のクラスターを作り、Redshift Spectrum で S3 のデータを分析する", "correct": false, "explanation": "S3 のデータは移さずに済むが、Redshift のクラスターを用意する必要があり、月に数回の分析には費用も手間も大きい。" },
+        { "text": "S3 Select で、ログのファイルに SQL を実行する", "correct": false, "explanation": "S3 Select は1つのファイルから必要な部分を取り出す機能で、たくさんのファイルをまとめて集計する分析には向かない。" },
+        { "text": "EMR のクラスターを常に動かしておき、Hive で SQL を実行する", "correct": false, "explanation": "サーバー（クラスター）の管理が必要で、使っていない時間も料金がかかる。" }
+      ]
+    },
+    {
+      "id": "redshift-3",
+      "itemId": "redshift",
+      "question": "Amazon Athena で S3 のログを毎日分析しているが、料金が高くなってきた。SQL の結果を変えずに料金を下げる方法を2つ選べ。",
+      "choices": [
+        { "text": "CSV のデータを Parquet などの列指向の形式に変換し、圧縮して保存する", "correct": true, "explanation": "Athena は読み込んだデータ量で料金が決まる。列指向の形式なら必要な列だけを読むので、読み込む量が大きく減る。" },
+        { "text": "日付ごとのフォルダ（パーティション）に分けて保存し、SQL の WHERE 句で日付を絞り込む", "correct": true, "explanation": "パーティションで絞り込めば、関係のない日付のデータを読まずに済む。" },
+        { "text": "ログを S3 Glacier Flexible Retrieval に移して、保存の料金を下げる", "correct": false, "explanation": "Glacier のデータは、そのままでは Athena から読めない。分析ができなくなる。" },
+        { "text": "SQL の結果の保存先を、別のリージョンの S3 バケットにする", "correct": false, "explanation": "料金は下がらず、リージョン間の通信の料金がかえって増える可能性がある。" },
+        { "text": "Athena のワークグループを増やして、SQL を分けて実行する", "correct": false, "explanation": "ワークグループは利用者や費用の管理を分けるための仕組み。読み込む量は変わらないので料金も変わらない。" }
+      ]
+    },
+    {
+      "id": "redshift-4",
+      "itemId": "redshift",
+      "question": "Redshift には直近1年分の売上データを置き、それより古い10年分は S3 に Parquet 形式で保存している。年に数回、10年分すべてと直近のデータを結合して分析したい。古いデータを Redshift に読み込まずに実現したい。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "Redshift Spectrum で S3 のデータを外部テーブルとして定義し、Redshift の表と結合して SQL を実行する", "correct": true, "explanation": "Redshift Spectrum を使えば、S3 のデータを Redshift に読み込まずに、Redshift の表と同じように SQL で扱える。" },
+        { "text": "COPY コマンドで10年分のデータを Redshift に読み込んでから分析する", "correct": false, "explanation": "Redshift の容量と費用が大きく増える。年に数回の分析のためには無駄が大きい。" },
+        { "text": "S3 の古いデータは Athena で集計し、Redshift の結果と表計算ソフトで手作業で結合する", "correct": false, "explanation": "分析はできるが、手作業が多く、ミスも起きやすい。" },
+        { "text": "UNLOAD コマンドで、Redshift と S3 のデータを1つにまとめる", "correct": false, "explanation": "UNLOAD は Redshift のデータを S3 に書き出す機能で、S3 のデータを分析する機能ではない。" }
+      ]
+    },
+    {
+      "id": "redshift-5",
+      "itemId": "redshift",
+      "question": "東京リージョンの Redshift クラスターについて、リージョン全体の障害に備え、別のリージョンでもデータを復元できるようにしたい。運用の手間を最小にしたい。最も適切な方法はどれか。",
+      "choices": [
+        { "text": "スナップショットのクロスリージョンコピーを有効にし、自動で別のリージョンにスナップショットをコピーする", "correct": true, "explanation": "設定するだけで、スナップショットが自動で別のリージョンにコピーされる。障害時はそこから新しいクラスターを復元できる。" },
+        { "text": "Redshift のマルチAZ配置を有効にする", "correct": false, "explanation": "マルチAZは同じリージョンの中の別の AZ に備えるもの。リージョン全体の障害には対応できない。" },
+        { "text": "別のリージョンに Redshift のリードレプリカを作成する", "correct": false, "explanation": "Redshift には、RDS のようなリードレプリカの仕組みはない。" },
+        { "text": "Redshift がスナップショットを保存している S3 バケットに、クロスリージョンレプリケーションを設定する", "correct": false, "explanation": "Redshift のスナップショットは AWS が管理する場所に保存され、利用者の S3 バケットとしては見えないので設定できない。" }
+      ]
+    }
+  ]
+}
