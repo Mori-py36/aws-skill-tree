@@ -4,7 +4,7 @@
 //（次に開いたときに最新版になる）。
 // ファイルの構成を大きく変えたときは CACHE_NAME の番号を上げる。
 
-const CACHE_NAME = 'saa-skill-tree-v4';
+const CACHE_NAME = 'saa-skill-tree-v5';
 
 const APP_FILES = [
   './',
