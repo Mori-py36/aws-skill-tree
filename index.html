@@ -31,10 +31,10 @@
 
     <div class="actions">
       <div class="seg seg-quiz">
-        <span class="seg-label">QUIZ</span>
-        <button type="button" id="quiz-weak">苦手から</button>
-        <button type="button" id="quiz-random">ランダム</button>
-        <button type="button" id="quiz-review">復習</button>
+        <span class="seg-label">練習問題</span>
+        <button type="button" data-quiz="weak">苦手から</button>
+        <button type="button" data-quiz="random">ランダム</button>
+        <button type="button" data-quiz="review">復習</button>
         <span id="quiz-stock" class="seg-stat"></span>
       </div>
       <div class="seg">
@@ -66,9 +66,30 @@
       <span><i class="led s0"></i><i class="led s1"></i><i class="led s2"></i>ランプをクリックで「まだ → なんとなく → 説明できる」</span>
       <span><i class="hint-chevron"></i>タイトルをクリックで説明を表示</span>
       <span><b class="hint-rec">✕</b><b class="hint-rec">○</b>ping-t の結果を記録（✕でランプが1段階下がります）</span>
-      <span><b class="q-badge">Q</b>練習問題：まだ解いていない問題から出題。不正解でランプが下がり、2回続けて正解すると上がります</span>
+      <span><b class="q-badge">問題</b>練習問題：まだ解いていない問題から出題。不正解でランプが下がり、2回続けて正解すると上がります</span>
     </div>
     <div id="legend" class="legend"></div>
+
+    <!-- 練習問題の入口（数字は js/app.js の updateQuizStock が入れる） -->
+    <section class="practice metal" aria-labelledby="practice-title">
+      <div class="practice-head">
+        <h2 id="practice-title" class="practice-title"><span class="practice-icon" aria-hidden="true"></span>練習問題</h2>
+        <p class="practice-stock">まだ解いていない問題 <b id="practice-unseen">0</b>問<span class="practice-total">／全<span id="practice-total">0</span>問</span></p>
+      </div>
+      <div class="practice-bar" aria-hidden="true"><i id="practice-progress"></i></div>
+      <div class="practice-modes">
+        <button type="button" class="practice-mode main" data-quiz="weak">
+          <b>苦手から解く</b><span>ランプが低い項目の問題から10問</span>
+        </button>
+        <button type="button" class="practice-mode" data-quiz="random">
+          <b>ランダムに解く</b><span>全分野から10問（まだ解いていない問題が先）</span>
+        </button>
+        <button type="button" class="practice-mode" data-quiz="review">
+          <b>間違えた問題を復習</b><span id="practice-review-note">前に間違えた問題から10問</span>
+        </button>
+      </div>
+      <p class="practice-foot">1つの項目だけ解きたいときは、ツリーの項目名を押して説明を開き、「この項目の問題を解く」から始められます。</p>
+    </section>
 
     <!-- 苦手ランキング -->
     <section class="ranking metal" aria-labelledby="ranking-title">

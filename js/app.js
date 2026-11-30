@@ -379,7 +379,7 @@ function createTags(node) {
   }
   const count = questionsByItem.get(node.id)?.length ?? 0;
   if (count > 0) {
-    const badge = el('span', 'q-badge', `Q${count}`);
+    const badge = el('span', 'q-badge', `問題${count}`);
     badge.title = `練習問題 ${count}問`;
     wrap.append(badge);
   }
@@ -630,10 +630,23 @@ function unseenCount(list = questions) {
 
 // 上部のバーに「未出題 ◯ / 全 ◯問」を出す
 function updateQuizStock() {
+  const unseen = unseenCount();
+  const total = questions.length;
   const stock = document.getElementById('quiz-stock');
-  if (!stock) return;
-  stock.textContent = `未出題 ${unseenCount()} / ${questions.length}`;
-  stock.title = 'まだ一度も解いていない問題の数 / 全部の問題の数';
+  if (stock) {
+    stock.textContent = `未出題 ${unseen} / ${total}`;
+    stock.title = 'まだ一度も解いていない問題の数 / 全部の問題の数';
+  }
+
+  // 見出しの下の「練習問題」パネル
+  document.getElementById('practice-unseen').textContent = unseen;
+  document.getElementById('practice-total').textContent = total;
+  const solvedRate = total ? ((total - unseen) / total) * 100 : 0;
+  document.getElementById('practice-progress').style.width = `${solvedRate}%`;
+  const wrongCount = questions.filter((q) => getHistory(q.id).wrong > 0).length;
+  document.getElementById('practice-review-note').textContent = wrongCount > 0
+    ? `前に間違えた ${wrongCount}問から10問`
+    : '間違えた問題はまだありません';
 }
 
 // 問題1問ずつの記録をつける
@@ -794,7 +807,7 @@ function renderQuestion() {
   const isMulti = need > 1;
 
   const top = createQuizTop(
-    `Q ${quiz.index + 1} / ${quiz.list.length}`,
+    `第${quiz.index + 1}問 / 全${quiz.list.length}問`,
     view ? `${view.category} ／ ${view.mainName}` : '',
   );
 
@@ -970,9 +983,11 @@ function renderSummary() {
 }
 
 function setupQuiz() {
-  document.getElementById('quiz-weak').addEventListener('click', quizWeak);
-  document.getElementById('quiz-random').addEventListener('click', quizRandom);
-  document.getElementById('quiz-review').addEventListener('click', quizReview);
+  // 上部バーと「練習問題」パネルの、同じ種類のボタンに同じ動きを付ける
+  const starters = { weak: quizWeak, random: quizRandom, review: quizReview };
+  document.querySelectorAll('[data-quiz]').forEach((starter) => {
+    starter.addEventListener('click', starters[starter.dataset.quiz]);
+  });
   updateQuizStock();
 
   const dialog = document.getElementById('quiz');
