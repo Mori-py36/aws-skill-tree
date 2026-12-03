@@ -352,12 +352,18 @@ function recordAnswer(id, isCorrect) {
 // 開いたときに出る説明（記録＋ひとこと＋SAAのポイント＋問題ボタン）
 function createMemo(node, recordLine) {
   const memo = el('div', 'item-memo');
-  memo.append(recordLine, el('p', 'memo-lead', node.memo ?? '（説明はまだありません）'));
+  const lead = el('p', 'memo-lead');
+  lead.append(withTerms(node.memo ?? '（説明はまだありません）', { linkFrom: node.id }));
+  memo.append(recordLine, lead);
 
   if (node.points?.length) {
     memo.append(el('p', 'memo-heading', 'SAAのポイント'));
     const list = el('ul', 'memo-points');
-    node.points.forEach((point) => list.append(el('li', null, point)));
+    node.points.forEach((point) => {
+      const li = el('li');
+      li.append(withTerms(point, { linkFrom: node.id }));
+      list.append(li);
+    });
     memo.append(list);
   }
 
@@ -858,7 +864,9 @@ function renderQuestion() {
 
     choiceViews.forEach(({ choiceButton, choiceBody }, index) => {
       const choice = q.choices[index];
-      choiceButton.disabled = true;
+      // 押せなくする代わりに「答え済み」の印を付ける（disabled にすると、中の解説の用語がタップできなくなるため）
+      choiceButton.classList.add('answered');
+      choiceButton.setAttribute('aria-disabled', 'true');
       choiceButton.classList.remove('selected');
       if (choice.correct) {
         choiceButton.classList.add('correct');
@@ -868,7 +876,11 @@ function renderQuestion() {
       } else {
         choiceButton.classList.add('dim');
       }
-      if (choice.explanation) choiceBody.append(el('span', 'choice-exp', choice.explanation));
+      if (choice.explanation) {
+        const explanation = el('span', 'choice-exp');
+        explanation.append(withTerms(choice.explanation, { inQuiz: true }));
+        choiceBody.append(explanation);
+      }
     });
 
     recordQuestion(q, isCorrect);
@@ -924,9 +936,11 @@ function renderQuestion() {
 
   const actions = el('div', 'quiz-actions');
   actions.append(check, next);
+  const questionText = el('p', 'quiz-question');
+  questionText.append(withTerms(q.question, { inQuiz: true }));
   body.replaceChildren(
     top, progress, createQuestionMeta(q, need),
-    el('p', 'quiz-question', q.question), choiceList, feedback, actions,
+    questionText, choiceList, feedback, actions,
   );
   document.getElementById('quiz').scrollTop = 0;
 }
@@ -1563,6 +1577,155 @@ function setupSync() {
 }
 
 // =========================================================
+// 用語集（文章の中の用語に下線を付け、タップで意味を出す）
+// =========================================================
+
+const glossaryByKey = new Map();   // 書き方（見出し・別の書き方）→ 用語
+let glossaryPattern = null;        // 文章から用語を見つけるための検索パターン
+let termPopTarget = null;          // 今、吹き出しを出している用語
+
+// 用語集を読み込み、長い書き方から順に探すパターンを作る
+//（「S3 Glacier Deep Archive」を「S3」より先に見つけるため）
+function buildGlossary(terms) {
+  terms.forEach((entry) => {
+    [entry.term, ...(entry.aliases ?? [])].forEach((key) => glossaryByKey.set(key, entry));
+  });
+  if (glossaryByKey.size === 0) return;
+  const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // 英数字で始まる・終わる用語は、前後が英数字でないときだけ見つける（「AZ」を「AZURE」の中で拾わない）
+  const toPattern = (key) => {
+    let pattern = escape(key);
+    if (/^[A-Za-z0-9]/.test(key)) pattern = `(?<![A-Za-z0-9])${pattern}`;
+    if (/[A-Za-z0-9]$/.test(key)) pattern = `${pattern}(?![A-Za-z0-9])`;
+    return pattern;
+  };
+  const keys = [...glossaryByKey.keys()].sort((a, b) => b.length - a.length);
+  glossaryPattern = new RegExp(keys.map(toPattern).join('|'), 'g');
+}
+
+// 文章を、用語に下線を付けた部品にして返す。同じ用語は、その文章の中で最初の1回だけ下線を付ける
+// linkFrom：この項目の説明の中なら、その項目自身への「ツリーで見る」は出さない
+// inQuiz：練習問題の中では「ツリーで見る」を出さない（問題の画面が閉じてしまうため）
+function withTerms(text, { linkFrom = null, inQuiz = false } = {}) {
+  const fragment = document.createDocumentFragment();
+  if (!glossaryPattern || !text) {
+    fragment.append(text ?? '');
+    return fragment;
+  }
+  const used = new Set();
+  let last = 0;
+  for (const match of text.matchAll(glossaryPattern)) {
+    const entry = glossaryByKey.get(match[0]);
+    if (!entry || used.has(entry)) continue;
+    used.add(entry);
+    fragment.append(text.slice(last, match.index));
+    fragment.append(createTerm(match[0], entry, { linkFrom, inQuiz }));
+    last = match.index + match[0].length;
+  }
+  fragment.append(text.slice(last));
+  return fragment;
+}
+
+// 下線付きの用語。選択肢ボタンの中にも置けるよう、ボタン要素ではなく「ボタンの役をする文字」にする
+function createTerm(text, entry, { linkFrom, inQuiz }) {
+  const term = el('span', 'term', text);
+  term.tabIndex = 0;
+  term.setAttribute('role', 'button');
+  term.setAttribute('aria-haspopup', 'dialog');
+  const open = (event) => {
+    event.preventDefault();
+    event.stopPropagation();   // 選択肢や項目の見出しまで押したことにならないように
+    if (termPopTarget === term) {
+      closeTermPop();
+      return;
+    }
+    const showLink = !inQuiz && entry.item && entry.item !== linkFrom && itemViews.has(entry.item);
+    openTermPop(term, entry, showLink);
+  };
+  term.addEventListener('click', open);
+  term.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') open(event);
+  });
+  return term;
+}
+
+function openTermPop(term, entry, showLink) {
+  closeTermPop();
+  const pop = el('div', 'term-pop metal');
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', `${entry.term} の意味`);
+
+  const head = el('p', 'term-pop-head');
+  head.append(el('b', 'term-pop-title', entry.term));
+  if (entry.full) head.append(el('span', 'term-pop-full', entry.full));
+  pop.append(head, el('p', 'term-pop-text', entry.meaning));
+
+  if (showLink) {
+    const link = button('btn-metal term-pop-link', 'ツリーで見る ▶');
+    link.addEventListener('click', () => {
+      closeTermPop();
+      focusItem(entry.item);
+    });
+    pop.append(link);
+  }
+
+  // 練習問題の画面の中では、その画面の上に出す（外に置くと画面の裏に隠れるため）
+  (term.closest('dialog') ?? document.body).append(pop);
+  termPopTarget = term;
+  term.classList.add('open');
+  placeTermPop(pop, term);
+}
+
+// 用語のすぐ下に出す。下に入りきらないときは上に出し、左右は画面からはみ出さないようにする
+function placeTermPop(pop, term) {
+  const margin = 8;
+  const rect = term.getBoundingClientRect();
+  const width = Math.min(320, window.innerWidth - margin * 2);
+  pop.style.width = `${width}px`;
+  const height = pop.offsetHeight;
+  const left = Math.min(Math.max(margin, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - margin);
+  const below = rect.bottom + 8;
+  const top = below + height > window.innerHeight - margin && rect.top - 8 - height > margin
+    ? rect.top - 8 - height
+    : below;
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+
+function closeTermPop() {
+  document.querySelectorAll('.term-pop').forEach((pop) => pop.remove());
+  termPopTarget?.classList.remove('open');
+  termPopTarget = null;
+}
+
+function setupGlossary() {
+  // 吹き出しの外を押したら閉じる
+  document.addEventListener('click', (event) => {
+    if (termPopTarget && !event.target.closest('.term-pop')) closeTermPop();
+  });
+  // Esc で閉じる（練習問題の画面ごと閉じてしまわないよう、吹き出しだけを閉じる）
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && termPopTarget) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeTermPop();
+    }
+  }, true);
+  document.querySelectorAll('dialog').forEach((dialog) => {
+    dialog.addEventListener('cancel', (event) => {
+      if (termPopTarget) {
+        event.preventDefault();
+        closeTermPop();
+      }
+    });
+    dialog.addEventListener('close', closeTermPop);
+  });
+  // 画面が動いたら、吹き出しが用語から離れてしまうので閉じる
+  window.addEventListener('scroll', closeTermPop, true);
+  window.addEventListener('resize', closeTermPop);
+}
+
+// =========================================================
 // 起動
 // =========================================================
 
@@ -1585,6 +1748,13 @@ async function main() {
   } catch (error) {
     console.warn('練習問題を読み込めませんでした', error);
     questions = [];
+  }
+
+  // 用語集も、読み込めなくてもアプリ自体は使えるようにする（下線が付かないだけ）
+  try {
+    buildGlossary((await fetchJSON('data/glossary.json')).terms ?? []);
+  } catch (error) {
+    console.warn('用語集を読み込めませんでした', error);
   }
 
   statusMap = load(STATUS_KEY);
@@ -1620,6 +1790,7 @@ async function main() {
   setupToast();
   setupQuiz();
   setupSync();
+  setupGlossary();
   setupBranches();
   updateProgress();
   renderRanking();

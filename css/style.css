@@ -1172,12 +1172,13 @@ button {
   transition: filter 0.2s, box-shadow 0.2s, opacity 0.3s;
 }
 
-.choice:hover:not(:disabled) {
+.choice:hover:not(:disabled):not(.answered) {
   filter: brightness(1.15);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 16px rgba(169, 203, 255, 0.15);
 }
 
-.choice:disabled {
+.choice:disabled,
+.choice.answered {
   cursor: default;
 }
 
@@ -1622,6 +1623,76 @@ button {
 .seg-quiz .seg-label {
   color: var(--accent);
   font-weight: 600;
+}
+
+/* =========================================================
+   用語（点線の下線）と、タップで出る意味の吹き出し
+   ========================================================= */
+.term {
+  border-bottom: 1px dashed var(--accent);
+  color: inherit;
+  cursor: help;
+  transition: background 0.2s;
+}
+
+.term:hover,
+.term:focus-visible,
+.term.open {
+  border-bottom-style: solid;
+  border-radius: 3px 3px 0 0;
+  background: rgba(169, 203, 255, 0.16);
+  outline: none;
+}
+
+.term-pop {
+  position: fixed;
+  z-index: 50;
+  margin: 0;
+  padding: 14px 16px 14px;
+  border-radius: 12px;
+  color: var(--text);
+  text-align: left;
+  animation: term-pop-in 0.18s ease;
+}
+
+/* 透明から始めると、動きが止まる環境で見えなくなるため、位置だけ動かす */
+@keyframes term-pop-in {
+  from { transform: translateY(-4px); }
+  to   { transform: none; }
+}
+
+.term-pop-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0 0 8px;
+}
+
+.term-pop-title {
+  color: var(--silver-hi);
+  font-size: 15px;
+}
+
+.term-pop-full {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.term-pop-text {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.75;
+}
+
+.term-pop-link {
+  display: block;
+  margin: 12px 0 0 auto;
+  padding: 6px 14px;
+  font-size: 12.5px;
 }
 
 /* =========================================================

@@ -4,7 +4,7 @@
 //（次に開いたときに最新版になる）。
 // ファイルの構成を大きく変えたときは CACHE_NAME の番号を上げる。
 
-const CACHE_NAME = 'saa-skill-tree-v5';
+const CACHE_NAME = 'saa-skill-tree-v6';
 
 const APP_FILES = [
   './',
@@ -14,6 +14,7 @@ const APP_FILES = [
   'js/app.js',
   'data/saa-tree.json',
   'data/questions.json',
+  'data/glossary.json',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
